@@ -74,8 +74,8 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 
 <section id="settingsPanel" class="panel" hidden><h2>Profile settings</h2>
 <form id="settingsForm"><label for="profileName">Your display name</label><input id="profileName" maxlength="60" required>
-<label><input type="checkbox" id="allowEdits"> Allow other members of this journal to edit my existing reviews</label>
-<p class="small muted">Off by default. Other people cannot create a review in your name.</p>
+<label><input type="checkbox" id="allowEdits"> Allow other members of this journal to edit my existing reviews</label><label><input type="checkbox" id="allowCreation"> Allow other members of this journal to create reviews for me</label>
+<p class="small muted">Off by default. You control who can review on your behalf.</p>
 <div class="actions"><button>Save settings</button><button type="button" class="secondary" id="hideSettings">Cancel</button></div></form>
 </section>
 
@@ -91,7 +91,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 </div>
 <label for="newScore">Your score (optional, 1–100)</label><input id="newScore" type="number" min="1" max="100" step="1">
 <label for="newNotes">Your tasting notes</label><textarea id="newNotes" maxlength="3000"></textarea>
-<label for="newTags">Keywords (comma-separated)</label><input id="newTags" maxlength="500" placeholder="Cherry, Smooth, Earthy">
+<label for="newTags">Keywords (comma-separated)</label><input id="newTags" maxlength="500" placeholder="Cherry, Smooth, Earthy"><div id="newTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
 <div class="actions"><button type="submit">Save wine</button><button id="hideAdd" type="button" class="secondary">Cancel</button></div></form>
 </section>
 
@@ -102,7 +102,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <section id="reviewPanel" class="panel" hidden><h2 id="reviewTitle">Your review</h2>
 <form id="reviewForm"><label for="reviewScore">Score (1–100)</label><input id="reviewScore" type="number" min="1" max="100" step="1">
 <label for="reviewNotes">Notes</label><textarea id="reviewNotes" maxlength="3000"></textarea>
-<label for="reviewTags">Keywords (comma-separated)</label><input id="reviewTags" maxlength="500">
+<label for="reviewTags">Keywords (comma-separated)</label><input id="reviewTags" maxlength="500"><div id="reviewTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
 <div class="actions"><button type="submit">Save review</button><button type="button" id="hideReview" class="secondary">Cancel</button></div>
 </form></section>
 </main>
@@ -115,7 +115,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const alertUser=t=>{$('message').textContent=t};
 const tagsFrom=s=>[...new Set(String(s||'').split(',').map(v=>v.trim()).filter(Boolean))].slice(0,25);
-let currentUser=null,memberships=[],activeId=null,memberRows=[],profiles=new Map(),wines=[],reviews=[],isSigningUp=false,pendingInvite=null,editingWineId=null;
+let currentUser=null,memberships=[],activeId=null,memberRows=[],profiles=new Map(),wines=[],reviews=[],isSigningUp=false,pendingInvite=null,editingWineId=null,editingReviewerId=null;
 let loading=false;
 function show(id,yes){$(id).hidden=!yes}
 function getInviteFromUrl(){const p=new URLSearchParams(location.hash.slice(1));const code=p.get('invite');if(code&&/^[0-9a-f]{32}$/i.test(code))localStorage.setItem('winePendingInvite',code);return code||localStorage.getItem('winePendingInvite')}
@@ -223,7 +223,7 @@ async function loadPublicJournals(){
 async function loadJournal(){
 
  if(!activeId)return;
- const mr=currentUser?await db.from('journal_members').select('user_id,role,allow_member_edits').eq('journal_id',activeId):{data:[],error:null};
+ const mr=currentUser?await db.from('journal_members').select('user_id,role,allow_member_edits,allow_member_creation').eq('journal_id',activeId):{data:[],error:null};
  const wr=await db.from('wines').select('*').eq('journal_id',activeId).order('created_at',{ascending:false});
  for(const r of [mr,wr])if(r.error)throw r.error;
  memberRows=mr.data||[];wines=wr.data||[];
@@ -264,9 +264,7 @@ function renderWines(){
   if(w.photo_path)attachPhoto(card,w);
   for(const r of wineReviews){const block=document.createElement('div');block.className='review';
     block.innerHTML='<strong>'+esc(displayName(r.reviewer_id))+' · '+esc(r.score??'—')+'/100</strong><p>'+esc(r.notes||'')+'</p><span class="small muted">'+esc((r.tags||[]).join(', '))+'</span>';card.append(block);}
-  if(currentUser){const btn=document.createElement('button');btn.className='secondary';
-  btn.textContent=wineReviews.some(r=>r.reviewer_id===currentUser.id)?'Update my review':'Rate this wine';
-  btn.onclick=()=>openReview(w);card.append(btn)}out.append(card);
+  if(currentUser&&memberRows.some(m=>m.user_id===currentUser.id)){for(const m of memberRows){const own=m.user_id===currentUser.id;const existing=wineReviews.some(r=>r.reviewer_id===m.user_id);if(!own&&!(existing?m.allow_member_edits:m.allow_member_creation))continue;const btn=document.createElement('button');btn.className='secondary';btn.textContent=own?(existing?'Update my review':'Rate this wine'):(existing?'Update ':'Add ')+displayName(m.user_id)+'’s review';btn.onclick=()=>openReview(w,m.user_id);card.append(btn)}}out.append(card);
  }
 }
 async function attachPhoto(card,w){
@@ -323,22 +321,30 @@ $('makeInvite').onclick=async()=>{
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText($('inviteLink').value);alertUser('Invitation link copied.')}catch{ $('inviteLink').select();alertUser('Select and copy the invitation link.')}};
 $('showSettings').onclick=()=>{const me=memberRows.find(m=>m.user_id===currentUser.id);
  $('profileName').value=displayName(currentUser.id)==='Reviewer'?'':displayName(currentUser.id);
- $('allowEdits').checked=!!me?.allow_member_edits;show('settingsPanel',true)};
+ $('allowEdits').checked=!!me?.allow_member_edits;$('allowCreation').checked=!!me?.allow_member_creation;show('settingsPanel',true)};
 $('hideSettings').onclick=()=>show('settingsPanel',false);
 $('settingsForm').onsubmit=async e=>{
  e.preventDefault();try{
   await rpc('wj_save_profile',{p_display_name:$('profileName').value.trim()});
-  const r=await db.from('journal_members').update({allow_member_edits:$('allowEdits').checked})
+  const r=await db.from('journal_members').update({allow_member_edits:$('allowEdits').checked,allow_member_creation:$('allowCreation').checked})
     .eq('journal_id',activeId).eq('user_id',currentUser.id);
   if(r.error)throw r.error;
   show('settingsPanel',false);await loadJournal();alertUser('Settings saved.');
  }catch(err){alertUser('Settings not saved: '+err.message)}
 };
-function openReview(w){
- editingWineId=w.id;const r=reviews.find(r=>r.wine_id===w.id&&r.reviewer_id===currentUser.id);
- $('reviewTitle').textContent='Your review: '+w.name;
+const suggestedTags=['Cherry','Blackberry','Raspberry','Plum','Citrus','Apple','Peach','Tropical','Floral','Vanilla','Oak','Spicy','Earthy','Mineral','Smooth','Dry','Sweet','Acidic','Tannic','Full-bodied','Light-bodied','Fresh','Creamy','Balanced'];
+function renderTagButtons(id){
+ const input=$(id),out=$(id+'Buttons'),selected=tagsFrom(input.value);out.replaceChildren();
+ const choices=[...new Map([...selected,...suggestedTags].map(t=>[t.toLowerCase(),t])).values()];
+ for(const tag of choices){const active=selected.some(t=>t.toLowerCase()===tag.toLowerCase());const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(active?'✓ ':'')+tag;b.setAttribute('aria-pressed',String(active));if(active){b.style.background='#742d42';b.style.color='white'}b.onclick=()=>{input.value=(active?selected.filter(t=>t.toLowerCase()!==tag.toLowerCase()):[...selected,tag]).join(', ');renderTagButtons(id)};out.append(b)}
+}
+for(const id of ['newTags','reviewTags']){$(id).addEventListener('input',()=>renderTagButtons(id));renderTagButtons(id)}
+$('newTags').form.addEventListener('reset',()=>queueMicrotask(()=>renderTagButtons('newTags')));
+function openReview(w,reviewerId=currentUser.id){
+ editingWineId=w.id;editingReviewerId=reviewerId;const r=reviews.find(r=>r.wine_id===w.id&&r.reviewer_id===reviewerId);
+ $('reviewTitle').textContent=(reviewerId===currentUser.id?'Your review':displayName(reviewerId)+'’s review')+': '+w.name;
  $('reviewScore').value=r?.score??'';$('reviewNotes').value=r?.notes||'';
- $('reviewTags').value=(r?.tags||[]).join(', ');show('reviewPanel',true);
+ $('reviewTags').value=(r?.tags||[]).join(', ');renderTagButtons('reviewTags');show('reviewPanel',true);
  $('reviewPanel').scrollIntoView({behavior:'smooth'});
 }
 $('hideReview').onclick=()=>{editingWineId=null;show('reviewPanel',false)};
@@ -348,17 +354,17 @@ function parseScore(raw){
  return n;
 }
 $('reviewForm').onsubmit=async e=>{
- e.preventDefault();if(!editingWineId)return;
+ e.preventDefault();if(!editingWineId||!editingReviewerId)return;
  const submit=e.currentTarget.querySelector('button[type=submit]');submit.disabled=true;
  try{
-  const review={wine_id:editingWineId,reviewer_id:currentUser.id,score:parseScore($('reviewScore').value),
+  const review={wine_id:editingWineId,reviewer_id:editingReviewerId,score:parseScore($('reviewScore').value),
     notes:$('reviewNotes').value.trim(),tags:tagsFrom($('reviewTags').value)};
-  const old=reviews.some(r=>r.wine_id===editingWineId&&r.reviewer_id===currentUser.id);
+  const old=reviews.some(r=>r.wine_id===editingWineId&&r.reviewer_id===editingReviewerId);
   const result=old?
-    await db.from('wine_reviews').update({score:review.score,notes:review.notes,tags:review.tags}).eq('wine_id',editingWineId).eq('reviewer_id',currentUser.id):
+    await db.from('wine_reviews').update({score:review.score,notes:review.notes,tags:review.tags}).eq('wine_id',editingWineId).eq('reviewer_id',editingReviewerId).select('wine_id').single():
     await db.from('wine_reviews').insert(review);
   if(result.error)throw result.error;
-  editingWineId=null;show('reviewPanel',false);await loadJournal();alertUser('Your review was saved.');
+  editingWineId=null;show('reviewPanel',false);await loadJournal();alertUser('Review saved.');
  }catch(err){alertUser('Review not saved: '+err.message)}finally{submit.disabled=false}
 };
 async function compress(file){
