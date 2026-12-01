@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-11-30T01:56:03Z",
+  "generated_at": "2026-12-01T09:23:28Z",
   "records": [
     {
       "product_id": "cocobella-original-1l",
@@ -78,7 +78,7 @@
       "product_id": "cocobella-original-1l",
       "store_id": "drakes_findon",
       "status": "current",
-      "last_attempt_at": "2026-11-30T01:56:03Z",
+      "last_attempt_at": "2026-12-01T09:23:28Z",
       "observation": {
         "product_id": "cocobella-original-1l",
         "store_id": "drakes_findon",
@@ -89,7 +89,7 @@
         "currency": "AUD",
         "scope": "store_online",
         "verified": true,
-        "observed_at": "2026-11-30T01:56:03Z",
+        "observed_at": "2026-12-01T09:23:28Z",
         "availability": "in_stock",
         "multibuy": null,
         "offer_text": null,
@@ -106,7 +106,7 @@
         "currency": "AUD",
         "scope": "store_online",
         "verified": true,
-        "observed_at": "2026-11-30T01:56:03Z",
+        "observed_at": "2026-12-01T09:23:28Z",
         "availability": "in_stock",
         "multibuy": null,
         "offer_text": null,
