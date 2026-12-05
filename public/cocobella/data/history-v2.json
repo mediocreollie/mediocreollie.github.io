@@ -1263,6 +1263,23 @@
       "offer_text": null,
       "price_cents": 490,
       "expires_at": "2026-12-05T08:33:17Z"
+    },
+    {
+      "product_id": "cocobella-original-1l",
+      "store_id": "drakes_findon",
+      "retailer_product_id": "cocobella-coconut-water-straight-up-1l",
+      "retailer_store_id": "079",
+      "source": "drakes_direct",
+      "source_url": "https://079.drakes.com.au/lines/cocobella-coconut-water-straight-up-1l",
+      "currency": "AUD",
+      "scope": "store_online",
+      "verified": true,
+      "observed_at": "2026-12-05T02:27:37Z",
+      "availability": "in_stock",
+      "multibuy": null,
+      "offer_text": null,
+      "price_cents": 490,
+      "expires_at": "2026-12-06T14:27:37Z"
     }
   ]
 }
