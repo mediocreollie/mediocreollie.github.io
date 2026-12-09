@@ -19,7 +19,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 .review{padding:10px;margin:10px 0;background:#faf7f5;border-radius:8px;white-space:pre-wrap}
 #message{padding:12px;border-radius:9px;background:#f6e9ec;min-height:2.5em}
 .hidden,[hidden]{display:none!important}a{color:#742d46}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c59ba9}
-@media(max-width:480px){.panel,.wine{padding:14px}header .actions{width:100%}.actions button{flex:1}}
+@media(max-width:480px){.panel,.wine{padding:14px}header .actions{width:100%}.actions button{flex:1}input,select,textarea{font-size:16px}.grid{grid-template-columns:minmax(0,1fr)}main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}button{min-height:44px}}
 </style>
 </head>
 <body><main>
@@ -56,6 +56,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 </form>
 </section>
 
+<section id="discover" class="panel" hidden><h2>Discover public journals</h2><input id="discoverSearch" placeholder="Search public journal names" aria-label="Search public journals"><label id="followingLabel" hidden><input type="checkbox" id="followingOnly"> Following only</label><div id="discoverList"></div><button id="returnJournal" type="button" class="secondary" hidden>Return to my journal</button></section>
 <section id="journal" hidden>
 <section class="panel"><div class="grid">
 <div><label for="journalPicker">Active journal</label><select id="journalPicker"></select></div>
@@ -72,7 +73,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <h3>Invitation history</h3><div id="inviteHistory" class="small muted"></div>
 </section>
 
-<section id="settingsPanel" class="panel" hidden><h2>Profile settings</h2>
+<section id="settingsPanel" class="panel" hidden><h2>Profile settings</h2><form id="journalSettings" hidden><h3>Journal settings</h3><label for="journalName">Journal name</label><input id="journalName" required maxlength="100"><label for="journalVisibility">Visibility</label><select id="journalVisibility"><option value="private">Private</option><option value="public">Public (read-only for visitors)</option></select><p class="small muted">Public journals and their reviews can be viewed by anyone.</p><div class="actions"><button>Save journal settings</button></div></form>
 <form id="settingsForm"><label for="profileName">Your display name</label><input id="profileName" maxlength="60" required>
 <label><input type="checkbox" id="allowEdits"> Allow other members of this journal to edit my existing reviews</label><label><input type="checkbox" id="allowCreation"> Allow other members of this journal to create reviews for me</label>
 <p class="small muted">Off by default. You control who can review on your behalf.</p>
@@ -135,9 +136,9 @@ async function verify(){
   currentUser=data?.user||null;
   await checkBackend();
   show('auth',!currentUser);show('signOut',!!currentUser);
-  show('onboarding',false);show('journal',false);show('reviewPanel',false);
+  show('onboarding',false);show('journal',false);show('reviewPanel',false);show('discover',false);
   if(!currentUser){if(getInviteFromUrl())await previewInvite(getInviteFromUrl());else show('invitePanel',false);
-   await loadPublicJournals();alertUser('Browse public journals below. Sign in or create an account to add a wine.');return;}
+   await loadPublicJournals();await loadDiscovery();alertUser('Browse public journals below. Sign in or create an account to add a wine.');return;}
   $('accountLabel').textContent=currentUser.email||'Signed in';
   const existingProfile=await db.from('profiles').select('user_id').eq('user_id',currentUser.id).maybeSingle();
   if(existingProfile.error)throw existingProfile.error;
@@ -148,6 +149,7 @@ async function verify(){
   else show('invitePanel',false);
   show('onboarding',true);
   if(activeId)await loadJournal();
+  await loadDiscovery();
   alertUser(activeId?'Your journal is ready.':'Create a private journal or join using an invitation.');
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true);show('auth',!currentUser);show('journal',false);show('onboarding',false);show('reviewPanel',false);show('signOut',!!currentUser)}
  finally{loading=false}
@@ -223,6 +225,26 @@ async function loadPublicJournals(){
  for(const button of ['showAdd','showInvite','showSettings'])show(button,false);
  if(activeId)await loadJournal();
 }
+let discoverRows=[],followIds=new Set();
+async function loadDiscovery(){
+ const res=await db.from('journals').select('id,name,visibility').eq('visibility','public').order('name');
+ if(res.error)throw res.error;
+ discoverRows=res.data||[];followIds=new Set();
+ if(currentUser){const f=await db.from('journal_follows').select('journal_id');if(f.error)throw f.error;followIds=new Set((f.data||[]).map(x=>x.journal_id));}
+ show('discover',true);show('followingLabel',!!currentUser);renderDiscovery();
+}
+function renderDiscovery(){
+ const out=$('discoverList');out.replaceChildren();const q=$('discoverSearch').value.trim().toLowerCase();
+ const rows=discoverRows.filter(j=>j.name.toLowerCase().includes(q)&&(!currentUser||!$('followingOnly').checked||followIds.has(j.id)));
+ if(!rows.length)out.textContent='No matching public journals.';
+ for(const j of rows){const card=document.createElement('div');card.className='card';const name=document.createElement('strong');name.textContent=j.name;card.append(name);
+ const actions=document.createElement('div');actions.className='actions';const view=document.createElement('button');view.textContent='View journal';view.onclick=async()=>{try{activeId=j.id;const picker=$('journalPicker');if(!Array.from(picker.options).some(o=>o.value===j.id)){const o=document.createElement('option');o.value=j.id;o.textContent=j.name+' (public)';picker.append(o);}picker.value=j.id;for(const id of ['addPanel','reviewPanel','settingsPanel','inviteManager'])show(id,false);await loadJournal();show('returnJournal',!!currentUser&&memberships.length>0);$('journal').scrollIntoView({behavior:'smooth'});}catch(e){alertUser(friendlyError(e))}};actions.append(view);
+ if(currentUser){const follow=document.createElement('button');follow.className='secondary';follow.textContent=followIds.has(j.id)?'Unfollow':'Follow';follow.onclick=async()=>{follow.disabled=true;try{const r=followIds.has(j.id)?await db.from('journal_follows').delete().eq('user_id',currentUser.id).eq('journal_id',j.id):await db.from('journal_follows').insert({user_id:currentUser.id,journal_id:j.id});if(r.error)throw r.error;await loadDiscovery()}catch(e){alertUser(friendlyError(e));follow.disabled=false}};actions.append(follow);}
+ card.append(actions);out.append(card);}
+}
+$('discoverSearch').oninput=renderDiscovery;$('followingOnly').onchange=renderDiscovery;
+$('returnJournal').onclick=async()=>{try{await listMemberships();await loadJournal();show('returnJournal',false)}catch(e){alertUser(friendlyError(e))}};
+$('journalSettings').onsubmit=async e=>{e.preventDefault();const me=memberships.find(m=>m.journal_id===activeId);if(!me||!['owner','admin'].includes(me.role))return;const visibility=$('journalVisibility').value;if(visibility==='public'&&me.journals.visibility!=='public'&&!confirm('Make this journal and its reviews publicly readable?'))return;try{const result=await db.from('journals').update({name:$('journalName').value.trim(),visibility}).eq('id',activeId).select('id').single();if(result.error)throw result.error;await listMemberships(activeId);await loadJournal();await loadDiscovery();alertUser('Journal settings saved.')}catch(err){alertUser(friendlyError(err))}};
 async function loadJournal(){
 
  if(!activeId)return;
@@ -246,8 +268,8 @@ async function loadJournal(){
  }
  show('journal',true);
  const me=memberships.find(m=>m.journal_id===activeId);
- show('showAdd',!!currentUser);
- show('showSettings',!!currentUser);
+ show('showAdd',!!currentUser&&!!me);
+ show('showSettings',!!currentUser&&!!me);
  show('showInvite',!!currentUser&&!!me&&['owner','admin'].includes(me.role));
  renderWines();
 }
@@ -323,6 +345,7 @@ $('makeInvite').onclick=async()=>{
 };
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText($('inviteLink').value);alertUser('Invitation link copied.')}catch{ $('inviteLink').select();alertUser('Select and copy the invitation link.')}};
 $('showSettings').onclick=()=>{const me=memberRows.find(m=>m.user_id===currentUser.id);
+ const journalMembership=memberships.find(m=>m.journal_id===activeId);const manager=!!journalMembership&&['owner','admin'].includes(journalMembership.role);show('journalSettings',manager);if(manager){$('journalName').value=journalMembership.journals.name;$('journalVisibility').value=journalMembership.journals.visibility;}
  $('profileName').value=displayName(currentUser.id)==='Reviewer'?'':displayName(currentUser.id);
  $('allowEdits').checked=!!me?.allow_member_edits;$('allowCreation').checked=!!me?.allow_member_creation;show('settingsPanel',true)};
 $('hideSettings').onclick=()=>show('settingsPanel',false);
@@ -414,6 +437,6 @@ $('addForm').onsubmit=async e=>{
  finally{submit.disabled=false}
 };
 await verify();
-db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){setTimeout(()=>verify(),0)}});
+db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){setTimeout(()=>verify(),0)}});
 </script>
 </body></html>
