@@ -27,7 +27,7 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <a href="/wine-journal/classic.html">Classic journal</a>
 <button id="signOut" class="secondary" hidden>Sign out</button>
 </div></header>
-<p id="message" role="status" aria-live="polite">Checking your session…</p>
+<p id="message" role="status" aria-live="polite">Checking your session…</p><button id="retryConnection" type="button" class="secondary" hidden>Retry connection</button>
 
 <section id="auth" class="panel" hidden>
 <h2 id="authHeading">Sign in</h2>
@@ -114,6 +114,8 @@ const db=createClient(URL_BASE,KEY);
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const alertUser=t=>{$('message').textContent=t};
+function friendlyError(err){const msg=String(err?.message||err||'Unknown error');return /load failed|failed to fetch|network|526|temporarily unavailable/i.test(msg)||Number(err?.status)>=500?'The wine service is temporarily unavailable. Your saved wines are not being changed. Try again when the connection returns.':msg;}
+$('retryConnection').onclick=()=>verify();
 const tagsFrom=s=>[...new Set(String(s||'').split(',').map(v=>v.trim()).filter(Boolean))].slice(0,25);
 let currentUser=null,memberships=[],activeId=null,memberRows=[],profiles=new Map(),wines=[],reviews=[],isSigningUp=false,pendingInvite=null,editingWineId=null,editingReviewerId=null;
 let loading=false;
@@ -126,11 +128,12 @@ async function checkBackend(){
  if(error)throw Error('The journal service is temporarily unavailable. You can use the classic journal.');
 }
 async function verify(){
- if(loading)return;loading=true;
+ if(loading)return;loading=true;show('retryConnection',false);
  try{
-  await checkBackend();
   const {data,error}=await db.auth.getUser();
-  currentUser=error?null:data?.user||null;
+  if(error && error.name!=='AuthSessionMissingError')throw error;
+  currentUser=data?.user||null;
+  await checkBackend();
   show('auth',!currentUser);show('signOut',!!currentUser);
   show('onboarding',false);show('journal',false);show('reviewPanel',false);
   if(!currentUser){if(getInviteFromUrl())await previewInvite(getInviteFromUrl());else show('invitePanel',false);
@@ -146,7 +149,7 @@ async function verify(){
   show('onboarding',true);
   if(activeId)await loadJournal();
   alertUser(activeId?'Your journal is ready.':'Create a private journal or join using an invitation.');
- }catch(err){alertUser(err.message||String(err));show('auth',false);show('journal',false);show('onboarding',false)}
+ }catch(err){alertUser(friendlyError(err));show('retryConnection',true);show('auth',!currentUser);show('journal',false);show('onboarding',false);show('reviewPanel',false);show('signOut',!!currentUser)}
  finally{loading=false}
 }
 async function listMemberships(preferred){
@@ -185,7 +188,7 @@ $('authForm').onsubmit=async e=>{
    const {error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await verify();
   }
   $('password').value='';
- }catch(err){alertUser(err.message)}finally{btn.disabled=false}
+ }catch(err){alertUser(friendlyError(err));show('retryConnection',true)}finally{btn.disabled=false}
 };
 $('signOut').onclick=async()=>{await db.auth.signOut({scope:'local'});currentUser=null;await verify()};
 $('createForm').onsubmit=async e=>{
@@ -251,7 +254,7 @@ async function loadJournal(){
 function displayName(id){return profiles.get(id)||'Reviewer'}
 function renderWines(){
  const q=$('search').value.trim().toLowerCase();
- const result=wines.filter(w=>([w.name,w.producer,w.grape,w.region,...reviews.filter(r=>r.wine_id===w.id).map(r=>r.notes)].join(' ').toLowerCase().includes(q)));
+ const result=wines.filter(w=>([w.name,w.producer,w.grape,w.region,w.vintage,...reviews.filter(r=>r.wine_id===w.id).flatMap(r=>[r.notes,...(r.tags||[])])].join(' ').toLowerCase().includes(q)));
  $('wineCount').textContent=result.length+' of '+wines.length+' wines';
  const out=$('wineList');out.innerHTML='';
  if(!result.length){out.innerHTML='<p class="muted">No wines yet. Add a bottle or try another search.</p>';return}
@@ -411,6 +414,6 @@ $('addForm').onsubmit=async e=>{
  finally{submit.disabled=false}
 };
 await verify();
-db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='TOKEN_REFRESHED'){setTimeout(()=>verify(),0)}});
+db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){setTimeout(()=>verify(),0)}});
 </script>
 </body></html>
