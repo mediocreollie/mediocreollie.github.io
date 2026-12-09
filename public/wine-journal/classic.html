@@ -29,6 +29,7 @@ const score=v=>v===''||v===null||v===undefined?null:Number(v);
 const avg=w=>{const a=(w.reviews||[]).map(r=>score(r.score)).filter(n=>n!==null&&Number.isFinite(n));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 const suggest=s=>Object.entries(BANK).filter(([tag,words])=>words.some(word=>s.toLowerCase().includes(word.toLowerCase()))).map(([tag])=>tag);
 const note=t=>{$('notice').textContent=t};
+function connectionMessage(err){const msg=String(err?.message||err||'Unknown error');return /load failed|failed to fetch|network|526/i.test(msg)||Number(err?.status)>=500?'The wine service is temporarily unavailable. Please retry signing in.':msg;}
 function guard(){return !!user&&members.some(m=>m.user_id===user.id)&&loaded&&!busy}
 function tagButtons(el,values,active,click){el.innerHTML='';values.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='chip'+(active.has(t)?' selected':'');b.textContent=t;b.onclick=()=>click(t);el.append(b)})}
 function drawTags(){const suggested=suggest($('wineForm').elements.notesA.value);tagButtons($('suggestedTags'),suggested.filter(t=>!tags.has(t)),tags,t=>{tags.add(t);drawTags()});tagButtons($('editTags'),[...new Set([...Object.keys(BANK),...tags])].sort(),tags,t=>{tags.has(t)?tags.delete(t):tags.add(t);drawTags()});tagButtons($('otherTags'),otherReviewTags,new Set(otherReviewTags),()=>{}) ;$('otherTags').querySelectorAll('button').forEach(b=>b.disabled=true)}
@@ -82,11 +83,12 @@ async function refreshSession(){
 const seq=++sessionRefresh;
 const {data:sessionData,error:sessionError}=await client.auth.getSession();
 if(seq!==sessionRefresh)return;
-let current=sessionError?null:sessionData?.session?.user||null;
+if(sessionError)throw sessionError;
+let current=sessionData?.session?.user||null;
 if(current){
  const {data:verified,error}=await client.auth.getUser();
  if(seq!==sessionRefresh)return;
- if(error){current=null;await client.auth.signOut({scope:'local'}).catch(()=>{});}
+ if(error){if(/load failed|failed to fetch|network|526/i.test(String(error.message))||Number(error.status)>=500)throw error;current=null;await client.auth.signOut({scope:'local'}).catch(()=>{});}
  else current=verified?.user||null;
 }
 if(seq!==sessionRefresh)return;
@@ -98,11 +100,8 @@ $('add').disabled=true;
 await load();
 }
 $('loginForm').onsubmit=async e=>{
-e.preventDefault();note('Signing in…');
-const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
-if(error){note(error.message);return}
-$('password').value='';
-try{await refreshSession()}catch(err){note('Unable to load journal: '+err.message)}
+e.preventDefault();const button=e.submitter||$('loginForm').querySelector('button[type=submit]');if(button)button.disabled=true;note('Signing in…');
+try{const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;$('password').value='';await refreshSession()}catch(err){note(connectionMessage(err))}finally{if(button)button.disabled=false}
 };
 $('logout').onclick=async()=>{await client.auth.signOut({scope:'local'});await refreshSession()};
 $('settingsButton').onclick=()=>{const me=members.find(m=>m.user_id===user?.id);if(!me)return;$('displayName').value=me.display_name||'';$('allowEdits').checked=!!me.allow_member_edits;$('allowEdits').disabled=!profilePermissionsReady;$('settingsDialog').showModal()};
