@@ -34,6 +34,12 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 .rating-entry input{width:6.25rem;font-size:1.3rem;font-weight:750;color:#592037}
 .rating-entry p{margin:6px 0 0}
 .wine-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bottle-photo-pick{padding:12px;border:1px solid #e9dedb;border-radius:12px;margin:0 0 14px}
+.bottle-photo-pick legend{font-weight:750;padding:0 5px}
+.bottle-photo-pick p{margin:0 0 8px}
+.bottle-photo-pick .actions{margin-top:8px}
+.bottle-photo-pick .photo{display:block;width:96px;height:105px;margin-top:10px}
+#addStatus{padding:10px;background:#f6e9ec;border-radius:9px;color:#592037}
 #message{padding:12px;border-radius:9px;background:#f6e9ec;min-height:2.5em}
 .hidden,[hidden]{display:none!important}a{color:#742d46}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c59ba9}
 @media(max-width:480px){.panel,.wine{padding:14px}header .actions{width:100%}.actions button{flex:1}input,select,textarea{font-size:16px}.grid{grid-template-columns:minmax(0,1fr)}main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}button{min-height:44px}}
@@ -103,7 +109,18 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 </section>
 
 <section id="addPanel" class="panel" hidden><h2>Add a wine to this journal</h2>
-<form id="addForm"><div class="grid">
+<form id="addForm">
+<fieldset id="bottlePhotoPicker" class="bottle-photo-pick">
+<legend>Bottle photo (required)</legend>
+<p class="small muted">Take a photo of the label or pick one from your gallery.</p>
+<div class="actions">
+<button id="takeBottlePhoto" type="button" class="secondary">Take photo</button>
+<button id="chooseBottlePhoto" type="button" class="secondary">Choose photo</button>
+</div>
+<input id="wineCamera" type="file" accept="image/*" capture="environment" hidden>
+<input id="winePhoto" type="file" accept="image/*" hidden>
+<img id="bottlePhotoPreview" class="photo" alt="Preview of your bottle photo" hidden>
+</fieldset><div class="grid">
 <div><label for="wineName">Wine name *</label><input id="wineName" required maxlength="120"></div>
 <div><label for="wineGrape">Grape variety *</label><input id="wineGrape" required maxlength="80" list="grapes">
 <datalist id="grapes"><option>Pinot Noir</option><option>Shiraz</option><option>Chardonnay</option><option>Cabernet Sauvignon</option><option>Sauvignon Blanc</option><option>Riesling</option></datalist></div>
@@ -120,8 +137,8 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 </div>
 <label for="newNotes">Your tasting notes</label><textarea id="newNotes" maxlength="3000"></textarea>
 <label for="newTags">Keywords (comma-separated)</label><input id="newTags" maxlength="500" placeholder="Cherry, Smooth, Earthy"><div id="newTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
-<label for="winePhoto">Bottle photo</label><input id="winePhoto" type="file" accept="image/*">
-<div class="actions"><button type="submit">Save wine</button><button id="hideAdd" type="button" class="secondary">Cancel</button></div></form>
+<p id="addStatus" role="status" aria-live="polite" hidden></p>
+<div class="actions"><button id="saveWine" type="submit">Save wine</button><button id="hideAdd" type="button" class="secondary">Close</button></div></form>
 </section>
 
 <section class="panel"><h2>Wines in this journal</h2><input id="search" placeholder="Search wines, grapes and notes" aria-label="Search wines">
@@ -182,7 +199,9 @@ async function verify(){
  try{
   const {data,error}=await db.auth.getUser();
   if(error && error.name!=='AuthSessionMissingError')throw error;
-  currentUser=data?.user||null;
+  const nextUser=data?.user||null;
+  if(currentUser?.id&&currentUser.id!==nextUser?.id)clearBottleDraft();
+  currentUser=nextUser;
   await checkBackend();
   show('auth',!currentUser);show('signOut',!!currentUser);
   show('onboarding',false);show('journal',false);show('reviewPanel',false);show('discover',false);
@@ -269,7 +288,7 @@ $('authForm').onsubmit=async e=>{
   $('password').value='';
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true)}finally{btn.disabled=false}
 };
-$('signOut').onclick=async()=>{await db.auth.signOut({scope:'local'});currentUser=null;await verify()};
+$('signOut').onclick=async()=>{if(bottleSaveBusy)return;await db.auth.signOut({scope:'local'});clearBottleDraft();currentUser=null;await verify()};
 $('createForm').onsubmit=async e=>{
  e.preventDefault();try{
   const id=await rpc('wj_create_journal',{p_name:$('newJournalName').value.trim()});
@@ -518,36 +537,95 @@ async function compress(file){
   if(!jpg)throw Error('Photo processing failed.');return jpg;
  }finally{URL.revokeObjectURL(url)}
 }
+let bottleFile=null,bottlePreviewUrl=null,bottleDraft=null,bottleSaveBusy=false;
+const bottleFields=['wineName','wineGrape','wineProducer','wineVintage','wineRegion'];
+function showAddStatus(text){
+ $('addStatus').textContent=text;show('addStatus',Boolean(text));
+}
+function lockBottleFields(locked){
+ $('bottlePhotoPicker').disabled=locked;
+ bottleFields.forEach(id=>{$(id).readOnly=locked});
+}
+function clearBottleDraft(){
+ bottleDraft=null;bottleFile=null;
+ if(bottlePreviewUrl)URL.revokeObjectURL(bottlePreviewUrl);
+ bottlePreviewUrl=null;$('bottlePhotoPreview').removeAttribute('src');show('bottlePhotoPreview',false);
+ $('addForm').reset();lockBottleFields(false);showAddStatus('');
+ $('saveWine').textContent='Save wine';show('addPanel',false);
+}
+function chooseDraftPhoto(input){
+ const file=input.files[0];input.value='';
+ if(!file||bottleSaveBusy||bottleDraft?.uploaded)return;
+ if(file.size>12e6){showAddStatus('Choose a photo smaller than 12 MB.');return;}
+ if(file.type&&!file.type.startsWith('image/')){showAddStatus('Choose an image of the bottle.');return;}
+ if(bottlePreviewUrl)URL.revokeObjectURL(bottlePreviewUrl);
+ bottleDraft=null;bottleFile=file;
+ bottlePreviewUrl=URL.createObjectURL(file);
+ $('bottlePhotoPreview').src=bottlePreviewUrl;show('bottlePhotoPreview',true);
+ showAddStatus('');
+}
+$('takeBottlePhoto').onclick=()=>$('wineCamera').click();
+$('chooseBottlePhoto').onclick=()=>$('winePhoto').click();
+for(const id of ['wineCamera','winePhoto'])$(id).onchange=e=>chooseDraftPhoto(e.currentTarget);
+function draftStillHere(d){
+ if(d.user!==currentUser?.id||d.journal!==activeId)throw Error('Return to the original journal to finish saving this bottle.');
+}
 $('addForm').onsubmit=async e=>{
- e.preventDefault();const submit=e.currentTarget.querySelector('button[type=submit]');submit.disabled=true;
- try{
-  const score=parseScore($('newScore').value);
+ e.preventDefault();
+ if(bottleSaveBusy)return;
+ if(!currentUser||!activeId||!memberships.some(m=>m.journal_id===activeId)){showAddStatus('Open a journal you belong to first.');return;}
+ if(!bottleFile){showAddStatus('Add a bottle photo before saving.');$('takeBottlePhoto').focus();return;}
+ if(bottleDraft){
+  try{draftStillHere(bottleDraft)}catch(err){showAddStatus(err.message);return;}
+ }else{
   const id=crypto.randomUUID();
-  const wine={id,journal_id:activeId,name:$('wineName').value.trim(),grape:$('wineGrape').value.trim(),
-    producer:$('wineProducer').value.trim(),vintage:$('wineVintage').value?Number($('wineVintage').value):null,
-    region:$('wineRegion').value.trim(),created_by:currentUser.id};
-  if(!wine.name||!wine.grape)throw Error('Enter a wine name and grape variety.');
-  const wr=await db.from('wines').insert(wine);if(wr.error)throw wr.error;
-  let partial=[];
-  const review={wine_id:id,reviewer_id:currentUser.id,score,notes:$('newNotes').value.trim(),
-    tags:tagsFrom($('newTags').value)};
-  const rr=await db.from('wine_reviews').insert(review);
-  if(rr.error)partial.push('your review ('+rr.error.message+')');
-  const photo=$('winePhoto').files[0];
-  if(photo){
-   try{
-    const blob=await compress(photo);
-    const path=activeId+'/'+id+'/'+crypto.randomUUID()+'.jpg';
-    const up=await db.storage.from('wine-private-photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});
-    if(up.error)throw up.error;
-    const r=await db.from('wines').update({photo_path:path}).eq('id',id);
-    if(r.error){await db.storage.from('wine-private-photos').remove([path]);throw r.error;}
-   }catch(err){partial.push('photo ('+err.message+')')}
+  bottleDraft={id,user:currentUser.id,journal:activeId,path:activeId+'/'+id+'/'+crypto.randomUUID()+'.jpg',uploaded:false,stored:false};
+ }
+ const d=bottleDraft,submit=$('saveWine');
+ bottleSaveBusy=true;submit.disabled=true;lockBottleFields(true);
+ $('hideAdd').disabled=true;$('journalPicker').disabled=true;$('signOut').disabled=true;
+ try{
+  const review={wine_id:d.id,reviewer_id:d.user,score:parseScore($('newScore').value),
+   notes:$('newNotes').value.trim(),tags:tagsFrom($('newTags').value)};
+  if(!d.wine||!d.uploaded)d.wine={id:d.id,journal_id:d.journal,name:$('wineName').value.trim(),grape:$('wineGrape').value.trim(),
+   producer:$('wineProducer').value.trim(),vintage:$('wineVintage').value?Number($('wineVintage').value):null,
+   region:$('wineRegion').value.trim(),created_by:d.user,photo_path:d.path};
+  if(!d.wine.name||!d.wine.grape)throw Error('Enter a wine name and grape variety.');
+  if(!d.uploaded){
+   showAddStatus('Uploading your bottle photo…');
+   const blob=await compress(bottleFile);
+   draftStillHere(d);
+   const bucket=db.storage.from('wine-private-photos');
+   const up=await bucket.upload(d.path,blob,{contentType:'image/jpeg',upsert:false});
+   if(up.error){
+    // A lost response can leave the initial upload in place. This path is unique to this draft.
+    const check=await bucket.createSignedUrl(d.path,60);
+    if(check.error||!check.data?.signedUrl)throw up.error;
+   }
+   d.uploaded=true;
   }
-  $('addForm').reset();show('addPanel',false);await loadJournal();
-  alertUser(partial.length?'Wine saved, but some parts need attention: '+partial.join(', '):'Wine and your review saved.');
- }catch(err){alertUser('Wine not saved: '+err.message)}
- finally{submit.disabled=false}
+  draftStillHere(d);showAddStatus('Saving your bottle…');
+  if(!d.stored){
+   const wr=await db.from('wines').upsert(d.wine,{onConflict:'id',ignoreDuplicates:true});
+   if(wr.error)throw wr.error;
+   d.stored=true;
+  }
+  draftStillHere(d);showAddStatus('Saving your review…');
+  const rr=await db.from('wine_reviews').upsert(review,{onConflict:'wine_id,reviewer_id'});
+  if(rr.error)throw rr.error;
+  clearBottleDraft();
+  try{await loadJournal();alertUser('Bottle and review saved.')}
+  catch(err){alertUser('Bottle and review saved. Refresh to see them.')}
+ }catch(err){
+  const reason=friendlyError(err);
+  showAddStatus(d.stored?'Your bottle is saved, but the review didn’t save. Tap Retry save to try just the review. '+reason:
+   'Couldn’t finish saving. Your photo and notes are still here in this tab. '+reason);
+  submit.textContent='Retry save';
+ }finally{
+  bottleSaveBusy=false;submit.disabled=false;
+  $('hideAdd').disabled=false;$('journalPicker').disabled=false;$('signOut').disabled=false;
+  lockBottleFields(Boolean(bottleDraft?.uploaded));
+ }
 };
 const callbackFailed=oauthCallbackFailed();
 await verify();
