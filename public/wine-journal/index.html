@@ -17,6 +17,23 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 .card{border-top:1px solid #f0e5e7;padding:13px 0} .card:first-child{border-top:0}
 .photo{width:100%;max-width:175px;max-height:200px;object-fit:cover;border-radius:10px}
 .review{padding:10px;margin:10px 0;background:#faf7f5;border-radius:8px;white-space:pre-wrap}
+.wine-overview{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;margin-bottom:10px}
+.wine-overview h3{margin:4px 0;font-size:1.3rem;overflow-wrap:anywhere}
+.wine-overview p{margin:4px 0 0}
+.score-badge{min-width:104px;max-width:140px;padding:8px 10px;border-radius:12px;background:#f6e9ec;color:#63213a;text-align:center;line-height:1.1}
+.score-value{display:block;font-size:clamp(1.4rem,6vw,2rem);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score-value small{font-size:.68rem;font-weight:650;margin-left:2px}
+.score-caption{display:block;font-size:.73rem;line-height:1.25;margin-top:4px;overflow-wrap:anywhere}
+.score-unrated{background:#f5f0eb;color:#594e51;font-size:.82rem;padding:11px 8px}
+.reviewer-scores{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.reviewer-scores li{padding:5px 9px;background:#f8f2ef;border-radius:8px;font-size:.84rem;overflow-wrap:anywhere}
+.reviewer-scores li strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rating-entry{background:#f8eff1;border:1px solid #eedee3;border-radius:12px;padding:10px 14px;margin:14px 0;color:#592037}
+.rating-entry label{margin:0 0 5px}
+.rating-entry .rating-input{display:flex;align-items:center;gap:9px;font-weight:700}
+.rating-entry input{width:6.25rem;font-size:1.3rem;font-weight:750;color:#592037}
+.rating-entry p{margin:6px 0 0}
+.wine-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #message{padding:12px;border-radius:9px;background:#f6e9ec;min-height:2.5em}
 .hidden,[hidden]{display:none!important}a{color:#742d46}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c59ba9}
 @media(max-width:480px){.panel,.wine{padding:14px}header .actions{width:100%}.actions button{flex:1}input,select,textarea{font-size:16px}.grid{grid-template-columns:minmax(0,1fr)}main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}button{min-height:44px}}
@@ -90,14 +107,20 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <div><label for="wineName">Wine name *</label><input id="wineName" required maxlength="120"></div>
 <div><label for="wineGrape">Grape variety *</label><input id="wineGrape" required maxlength="80" list="grapes">
 <datalist id="grapes"><option>Pinot Noir</option><option>Shiraz</option><option>Chardonnay</option><option>Cabernet Sauvignon</option><option>Sauvignon Blanc</option><option>Riesling</option></datalist></div>
+</div>
+<div class="rating-entry">
+<label for="newScore">Your score <span class="muted">(optional)</span></label>
+<div class="rating-input"><input id="newScore" type="number" inputmode="numeric" min="1" max="100" step="1" aria-describedby="newScoreHint"><span aria-hidden="true">/ 100</span></div>
+<p id="newScoreHint" class="small muted">Enter 1–100, or leave blank to rate later.</p>
+</div>
+<div class="grid">
 <div><label for="wineProducer">Producer</label><input id="wineProducer" maxlength="120"></div>
 <div><label for="wineVintage">Vintage</label><input id="wineVintage" type="number" min="1900" max="2100"></div>
 <div><label for="wineRegion">Region</label><input id="wineRegion" maxlength="120"></div>
-<div><label for="winePhoto">Bottle photo</label><input id="winePhoto" type="file" accept="image/*"></div>
 </div>
-<label for="newScore">Your score (optional, 1–100)</label><input id="newScore" type="number" min="1" max="100" step="1">
 <label for="newNotes">Your tasting notes</label><textarea id="newNotes" maxlength="3000"></textarea>
 <label for="newTags">Keywords (comma-separated)</label><input id="newTags" maxlength="500" placeholder="Cherry, Smooth, Earthy"><div id="newTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
+<label for="winePhoto">Bottle photo</label><input id="winePhoto" type="file" accept="image/*">
 <div class="actions"><button type="submit">Save wine</button><button id="hideAdd" type="button" class="secondary">Cancel</button></div></form>
 </section>
 
@@ -106,7 +129,12 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 </section>
 
 <section id="reviewPanel" class="panel" hidden><h2 id="reviewTitle">Your review</h2>
-<form id="reviewForm"><label for="reviewScore">Score (1–100)</label><input id="reviewScore" type="number" min="1" max="100" step="1">
+<form id="reviewForm">
+<div class="rating-entry">
+<label for="reviewScore">Score</label>
+<div class="rating-input"><input id="reviewScore" type="number" inputmode="numeric" min="1" max="100" step="1" aria-describedby="reviewScoreHint"><span aria-hidden="true">/ 100</span></div>
+<p id="reviewScoreHint" class="small muted">Enter 1–100, or leave blank to save notes only.</p>
+</div>
 <label for="reviewNotes">Notes</label><textarea id="reviewNotes" maxlength="3000"></textarea>
 <label for="reviewTags">Keywords (comma-separated)</label><input id="reviewTags" maxlength="500"><div id="reviewTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
 <div class="actions"><button type="submit">Save review</button><button type="button" id="hideReview" class="secondary">Cancel</button></div>
@@ -332,13 +360,49 @@ function renderWines(){
  for(const w of result){
   const card=document.createElement('article');card.className='card';
   const wineReviews=reviews.filter(r=>r.wine_id===w.id);
-  const scores=wineReviews.map(r=>r.score==null?null:Number(r.score)).filter(n=>n!==null&&Number.isFinite(n));
-  const average=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1):'—';
-  card.innerHTML='<h3>'+esc(w.name)+'</h3><p class="muted">'+esc([w.producer,w.grape,w.vintage,w.region].filter(Boolean).join(' · '))+'</p><strong>Average: '+esc(average)+'/100</strong>';
+  const rated=wineReviews
+   .filter(r=>r.score!=null&&r.score!==''&&Number.isFinite(Number(r.score)))
+   .map(r=>({name:displayName(r.reviewer_id),score:Number(r.score)}));
+  const shared=rated.length>1;
+  const average=rated.length?(rated.reduce((sum,r)=>sum+r.score,0)/rated.length).toFixed(1):null;
+  const mainScore=shared?average:rated[0]?.score;
+  const caption=shared?'Shared average':rated.length?rated[0].name+'’s score':'';
+  const badge=rated.length?
+   '<div class="score-badge"><strong class="score-value">'+esc(mainScore)+'<small> / 100</small></strong><span class="score-caption">'+esc(caption)+'</span></div>':
+   '<div class="score-badge score-unrated">Not rated yet</div>';
+  const details=[w.producer,w.grape,w.vintage,w.region].filter(Boolean).join(' · ');
+  card.innerHTML='<div class="wine-overview"><div><h3>'+esc(w.name)+'</h3>'+(details?'<p class="small muted">'+esc(details)+'</p>':'')+'</div>'+badge+'</div>';
+  if(shared){
+   const list=document.createElement('ul');list.className='reviewer-scores';list.setAttribute('aria-label','Individual scores');
+   for(const r of rated){
+    const entry=document.createElement('li');
+    entry.append(document.createTextNode(r.name+' '));
+    const score=document.createElement('strong');score.textContent=r.score+' / 100';
+    entry.append(score);list.append(entry);
+   }
+   card.append(list);
+  }
   if(w.photo_path)attachPhoto(card,w);
-  for(const r of wineReviews){const block=document.createElement('div');block.className='review';
-    block.innerHTML='<strong>'+esc(displayName(r.reviewer_id))+' · '+esc(r.score??'—')+'/100</strong><p>'+esc(r.notes||'')+'</p><span class="small muted">'+esc((r.tags||[]).join(', '))+'</span>';card.append(block);}
-  if(currentUser&&memberRows.some(m=>m.user_id===currentUser.id)){for(const m of memberRows){const own=m.user_id===currentUser.id;const existing=wineReviews.some(r=>r.reviewer_id===m.user_id);if(!own&&!(existing?m.allow_member_edits:m.allow_member_creation))continue;const btn=document.createElement('button');btn.className='secondary';btn.textContent=own?(existing?'Update my review':'Rate this wine'):(existing?'Update ':'Add ')+displayName(m.user_id)+'’s review';btn.onclick=()=>openReview(w,m.user_id);card.append(btn)}}out.append(card);
+  for(const r of wineReviews){
+   const notes=r.notes||'',tags=(r.tags||[]).join(', ');
+   if(!notes&&!tags)continue;
+   const block=document.createElement('div');block.className='review';
+   block.innerHTML='<strong>'+esc(displayName(r.reviewer_id))+'</strong>'+(notes?'<p>'+esc(notes)+'</p>':'')+(tags?'<span class="small muted">'+esc(tags)+'</span>':'');
+   card.append(block);
+  }
+  if(currentUser&&memberRows.some(m=>m.user_id===currentUser.id)){
+   const actions=document.createElement('div');actions.className='wine-review-actions';
+   for(const m of memberRows){
+    const own=m.user_id===currentUser.id;
+    const existing=wineReviews.some(r=>r.reviewer_id===m.user_id);
+    if(!own&&!(existing?m.allow_member_edits:m.allow_member_creation))continue;
+    const btn=document.createElement('button');btn.type='button';btn.className='secondary';
+    btn.textContent=own?(existing?'Update my review':'Rate this wine'):(existing?'Update ':'Add ')+displayName(m.user_id)+'’s review';
+    btn.onclick=()=>openReview(w,m.user_id);actions.append(btn);
+   }
+   if(actions.childElementCount)card.append(actions);
+  }
+  out.append(card);
  }
 }
 async function attachPhoto(card,w){
@@ -348,7 +412,7 @@ async function attachPhoto(card,w){
    const r=await db.storage.from('wine-private-photos').createSignedUrl(w.photo_path,3600);
    if(r.error)throw r.error;img.src=r.data.signedUrl;
   }else img.src=db.storage.from('wine-photos').getPublicUrl(w.photo_path).data.publicUrl;
-  card.insertBefore(img,card.children[1]);
+  card.insertBefore(img,card.querySelector('.review, .wine-review-actions'));
  }catch(err){/* Leave wine and reviews visible if one photo is unavailable. */}
 }
 $('search').oninput=renderWines;
