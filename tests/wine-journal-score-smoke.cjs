@@ -7,7 +7,8 @@ const origin = 'http://localhost:8888';
 const journalUrl = origin + '/wine-journal/';
 const stub = `
 export function createClient(){
- const user={id:new URL(location.href).searchParams.get('actor')||'a',email:'tester@example.test'};
+ const mode=new URL(location.href).searchParams.get('mode');
+ const user=mode==='guest'?null:{id:new URL(location.href).searchParams.get('actor')||'a',email:'tester@example.test'};
  const bottles=[
   {id:'none',name:'Unrated Chardonnay',grape:'Chardonnay'},
   {id:'one',name:'Lime Ridge Riesling',grape:'Riesling',vintage:2024},
@@ -25,7 +26,7 @@ export function createClient(){
  let attempts=0, reviewAttempts=0;
  window.testWrites={upload:0,wines:0,reviews:0};
  return {
-  auth:{getUser:async()=>ok({user}),onAuthStateChange:()=>{}},rpc:async()=>ok([]),
+  auth:{getUser:async()=>ok({user}),onAuthStateChange:()=>{}},rpc:async(name,args)=>ok(name==='wj_preview_invitation'&&/^[0-9a-f]{32}$/.test(args?.p_code||'')?[{journal_name:'Invitation journal',owner_name:'Test owner',expires_at:'2028-01-01'}]:[]),
   storage:{from:()=>({
    upload:async()=>{window.testWrites.upload++;return ++attempts===1?fail('Upload lost connection'):ok({});},
    createSignedUrl:async()=>attempts<2?fail('Not found'):ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII='})
@@ -39,7 +40,8 @@ export function createClient(){
      return ok(target);
     }
     if(table==='profiles')return ok(profiles.filter(p=>Object.entries(eq).every(([k,v])=>p[k]===v)));
-    if(table==='journal_members')return ok(eq.user_id?[{journal_id:'j',role:'owner',journals:{name:'Test journal',visibility:'private'}}]:[
+    if(table==='journals')return ok([{id:'public1',name:'Public test journal',visibility:'public'}]);
+    if(table==='journal_members')return ok(mode==='new'?[]:eq.user_id?[{journal_id:'j',role:'owner',journals:{name:'Test journal',visibility:'private'}}]:[
      {user_id:'a',role:'owner'},{user_id:'b',role:'member',allow_member_edits:false,allow_member_creation:false}
     ]);
     if(table==='wines')return ok(bottles);
@@ -76,6 +78,20 @@ export function createClient(){
   const card=name=>page.locator('.card').filter({has:page.getByRole('heading',{name,exact:true})});
   const none=card('Unrated Chardonnay'), one=card('Lime Ridge Riesling'), two=card('Hillside Shiraz');
   await two.waitFor();
+  assert.equal(await page.locator('#onboarding').isVisible(),false);
+  assert.equal(await page.locator('#discover').isVisible(),false);
+  assert.equal(await page.getByRole('button',{name:'Invite someone'}).isVisible(),false);
+  await page.locator('#journalTools summary').click();
+  assert.equal(await page.getByRole('button',{name:'Invite someone'}).isVisible(),true);
+  await page.locator('#journalTools summary').click();
+  await page.getByRole('button',{name:'Discover',exact:true}).click();
+  await page.getByText('Public test journal',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'New or join',exact:true}).click();
+  await page.locator('#onboarding').waitFor();
+  assert.equal(await page.locator('#discover').isVisible(),false);
+  await page.getByRole('button',{name:'New or join',exact:true}).click();
+  assert.equal(await page.locator('#onboarding').isVisible(),false);
+  console.log('PASS returning member lands on wines, with setup, discovery and tools still reachable');
   assert.equal((await none.locator('.score-badge').innerText()).trim(),'Not rated yet');
   console.log('PASS unrated wine has no zero score');
   assert.match(await one.locator('.score-badge').innerText(),/87\s*\/\s*100[\s\n]+Alex’s score/);
@@ -101,7 +117,7 @@ export function createClient(){
   await page.getByText('Review saved.',{exact:true}).waitFor();
   assert.match(await two.locator('.score-badge').innerText(),/91\.5/);
   console.log('PASS existing review stays editable and the average updates');
-  await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.getByRole('button',{name:'+ Log a wine',exact:true}).click();
   const newScore=page.locator('#newScore');
   await newScore.waitFor();
   assert.equal(await newScore.inputValue(),'');
@@ -150,19 +166,29 @@ export function createClient(){
   assert.equal(await newCard.count(),1);
   assert.deepEqual(errors,[]);
   console.log('PASS retry saves only the review, without duplicate wine or photo uploads');
-  await page.reload();await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:'+ Log a wine',exact:true}).click();
   await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).waitFor();
   await page.goto(journalUrl+'?actor=b');
-  await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.getByRole('button',{name:'+ Log a wine',exact:true}).click();
   assert.equal(await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).count(),0);
   await page.goto(journalUrl);
-  await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.getByRole('button',{name:'+ Log a wine',exact:true}).click();
   await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).click();
   await page.locator('#newTagsButtons').getByRole('button',{name:'Remove Lemon sherbet from My notes'}).click();
   assert.equal(await page.locator('#newTags').inputValue(),'Lemon sherbet');
   assert.equal(await page.locator('#newTagsButtons').getByRole('button',{name:'Remove Lemon sherbet from My notes'}).count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS custom tags survive reload, are scoped to the account, and removal preserves the review');
+  await page.goto(journalUrl+'?mode=new#invite=0123456789abcdef0123456789abcdef');
+  await page.locator('#acceptInvite').waitFor();
+  assert.equal(await page.locator('#onboarding').isVisible(),true);
+  assert.equal(await page.locator('#journal').isVisible(),false);
+  await page.goto(journalUrl+'?mode=guest');
+  await page.locator('#auth').waitFor();
+  await page.locator('#discover').waitFor();
+  assert.equal(await page.getByRole('button',{name:'+ Log a wine',exact:true}).isVisible(),false);
+  assert.deepEqual(errors,[]);
+  console.log('PASS first-time setup, pending invitations and guest browsing remain available');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
 
