@@ -43,6 +43,22 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 #message{padding:12px;border-radius:9px;background:#f6e9ec;min-height:2.5em}
 .hidden,[hidden]{display:none!important}a{color:#742d46}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c59ba9}
 @media(max-width:480px){.panel,.wine{padding:14px}header .actions{width:100%}.actions button{flex:1}input,select,textarea{font-size:16px}.grid{grid-template-columns:minmax(0,1fr)}main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}button{min-height:44px}}
+.tasting-picker{min-width:0;margin:14px 0 0;padding:10px 13px;border:1px solid #e9dedb;border-radius:12px}
+.tasting-picker legend{padding:0 5px;font-weight:750}.tasting-picker p{margin:6px 0}
+.tag-group{margin:10px 0}.tag-group h3{font:650 .83rem system-ui;margin:0 0 6px;color:#592037}
+.tag-row,.custom-tag-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.custom-tag-row input{width:auto;min-width:0;flex:1 1 145px}
+.tag-chip{padding:5px 10px;border-radius:24px;min-height:44px;line-height:1.1;overflow-wrap:anywhere}
+.tag-chip[aria-pressed="true"]{background:#742d42;color:white}
+.tag-chip[aria-pressed="true"]::before{content:'✓ ';speak:none}
+.tag-chip:active{transform:scale(.96)}
+.tag-chip:focus-visible,.tag-library summary:focus-visible{outline:3px solid #c59ba9;outline-offset:2px}
+.tag-library{margin:12px 0}.tag-library summary{cursor:pointer;color:#63213a;font-size:.9rem;font-weight:700;padding:7px 0}
+button.remove-tag{padding:4px 8px;background:#f8f2ef;color:#63213a;font-size:.75rem;min-height:44px}
+.tag-pair{display:inline-flex;gap:3px;max-width:100%;align-items:center}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:no-preference){.tag-chip{transition:background-color .15s,color .15s,transform .12s}}
+@media (prefers-reduced-motion:reduce){.tag-chip:active{transform:none}}
 </style>
 </head>
 <body><main>
@@ -136,7 +152,23 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <div><label for="wineRegion">Region</label><input id="wineRegion" maxlength="120"></div>
 </div>
 <label for="newNotes">Your tasting notes</label><textarea id="newNotes" maxlength="3000"></textarea>
-<label for="newTags">Keywords (comma-separated)</label><input id="newTags" maxlength="500" placeholder="Cherry, Smooth, Earthy"><div id="newTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
+<fieldset class="tasting-picker">
+<legend>Tasting notes <span class="muted">(optional)</span></legend>
+<p id="newTagsPrompt" class="small muted"></p>
+<div id="newTagsButtons"></div>
+<details class="tag-library">
+<summary>My notes · add a reusable tag</summary>
+<p class="small muted">Your list is private to this account in this browser.</p>
+<div class="custom-tag-row">
+<label for="newTagsCustom" class="sr-only">New personal tasting tag</label>
+<input id="newTagsCustom" maxlength="32" placeholder="e.g. Lemon sherbet">
+<button id="newTagsSave" type="button" class="secondary">Save tag</button>
+</div>
+<p id="newTagsStatus" class="small" role="status"></p>
+</details>
+<label for="newTags">Selected tags <span class="muted">(or type your own)</span></label>
+<input id="newTags" maxlength="500" placeholder="Separate tags with commas">
+</fieldset>
 <p id="addStatus" role="status" aria-live="polite" hidden></p>
 <div class="actions"><button id="saveWine" type="submit">Save wine</button><button id="hideAdd" type="button" class="secondary">Close</button></div></form>
 </section>
@@ -153,7 +185,23 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <p id="reviewScoreHint" class="small muted">Enter 1–100, or leave blank to save notes only.</p>
 </div>
 <label for="reviewNotes">Notes</label><textarea id="reviewNotes" maxlength="3000"></textarea>
-<label for="reviewTags">Keywords (comma-separated)</label><input id="reviewTags" maxlength="500"><div id="reviewTagsButtons" class="actions" style="flex-wrap:wrap;margin-top:8px"></div>
+<fieldset class="tasting-picker">
+<legend>Tasting notes <span class="muted">(optional)</span></legend>
+<p id="reviewTagsPrompt" class="small muted"></p>
+<div id="reviewTagsButtons"></div>
+<details class="tag-library">
+<summary>My notes · add a reusable tag</summary>
+<p class="small muted">Your list is private to this account in this browser.</p>
+<div class="custom-tag-row">
+<label for="reviewTagsCustom" class="sr-only">New personal tasting tag</label>
+<input id="reviewTagsCustom" maxlength="32" placeholder="e.g. Lemon sherbet">
+<button id="reviewTagsSave" type="button" class="secondary">Save tag</button>
+</div>
+<p id="reviewTagsStatus" class="small" role="status"></p>
+</details>
+<label for="reviewTags">Selected tags <span class="muted">(or type your own)</span></label>
+<input id="reviewTags" maxlength="500" placeholder="Separate tags with commas">
+</fieldset>
 <div class="actions"><button type="submit">Save review</button><button type="button" id="hideReview" class="secondary">Cancel</button></div>
 </form></section>
 </main>
@@ -200,8 +248,9 @@ async function verify(){
   const {data,error}=await db.auth.getUser();
   if(error && error.name!=='AuthSessionMissingError')throw error;
   const nextUser=data?.user||null;
-  if(currentUser?.id&&currentUser.id!==nextUser?.id)clearBottleDraft();
+  if(currentUser?.id&&currentUser.id!==nextUser?.id){clearBottleDraft();clearPersonalTagInputs();}
   currentUser=nextUser;
+  renderBothTags();
   await checkBackend();
   show('auth',!currentUser);show('signOut',!!currentUser);
   show('onboarding',false);show('journal',false);show('reviewPanel',false);show('discover',false);
@@ -288,7 +337,7 @@ $('authForm').onsubmit=async e=>{
   $('password').value='';
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true)}finally{btn.disabled=false}
 };
-$('signOut').onclick=async()=>{if(bottleSaveBusy)return;await db.auth.signOut({scope:'local'});clearBottleDraft();currentUser=null;await verify()};
+$('signOut').onclick=async()=>{if(bottleSaveBusy)return;await db.auth.signOut({scope:'local'});clearBottleDraft();clearPersonalTagInputs();currentUser=null;await verify()};
 $('createForm').onsubmit=async e=>{
  e.preventDefault();try{
   const id=await rpc('wj_create_journal',{p_name:$('newJournalName').value.trim()});
@@ -435,7 +484,7 @@ async function attachPhoto(card,w){
  }catch(err){/* Leave wine and reviews visible if one photo is unavailable. */}
 }
 $('search').oninput=renderWines;
-$('showAdd').onclick=()=>{show('addPanel',true);$('addPanel').scrollIntoView({behavior:'smooth'})};
+$('showAdd').onclick=()=>{renderTagButtons('newTags');show('addPanel',true);$('addPanel').scrollIntoView({behavior:'smooth'})};
 $('hideAdd').onclick=()=>show('addPanel',false);
 async function refreshInvites(){
  const list=$('inviteHistory');list.innerHTML='';
@@ -490,13 +539,90 @@ $('settingsForm').onsubmit=async e=>{
   show('settingsPanel',false);await loadJournal();alertUser('Settings saved.');
  }catch(err){alertUser('Settings not saved: '+err.message)}
 };
-const suggestedTags=['Cherry','Blackberry','Raspberry','Plum','Citrus','Apple','Peach','Tropical','Floral','Vanilla','Oak','Spicy','Earthy','Mineral','Smooth','Dry','Sweet','Acidic','Tannic','Full-bodied','Light-bodied','Fresh','Creamy','Balanced'];
-function renderTagButtons(id){
- const input=$(id),out=$(id+'Buttons'),selected=tagsFrom(input.value);out.replaceChildren();
- const choices=[...new Map([...selected,...suggestedTags].map(t=>[t.toLowerCase(),t])).values()];
- for(const tag of choices){const active=selected.some(t=>t.toLowerCase()===tag.toLowerCase());const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(active?'✓ ':'')+tag;b.setAttribute('aria-pressed',String(active));if(active){b.style.background='#742d42';b.style.color='white'}b.onclick=()=>{input.value=(active?selected.filter(t=>t.toLowerCase()!==tag.toLowerCase()):[...selected,tag]).join(', ');renderTagButtons(id)};out.append(b)}
+const tastingStyles=[
+ [/shiraz|syrah/i,'Shiraz',['Blackberry','Plum','Black pepper','Liquorice','Dark chocolate','Full-bodied']],
+ [/riesling/i,'Riesling',['Lime','Green apple','White flowers','Peach','Mineral','Crisp']],
+ [/pinot noir|blauburgunder/i,'Pinot Noir',['Cherry','Raspberry','Herbs','Earthy','Silky','Light-bodied']],
+ [/cabernet sauvignon/i,'Cabernet Sauvignon',['Blackcurrant','Black cherry','Cedar','Mint','Tannic','Full-bodied']],
+ [/chardonnay/i,'Chardonnay',['Apple','Lemon','Peach','Butter','Toast','Creamy']],
+ [/sauvignon blanc/i,'Sauvignon Blanc',['Grapefruit','Passionfruit','Lime','Cut grass','Herbal','Crisp']],
+ [/sparkling|champagne|prosecco|cava/i,'sparkling wine',['Lemon','Apple','Pear','Brioche','Crisp','Fine bubbles']],
+ [/ros[ée]/i,'rosé',['Strawberry','Raspberry','Watermelon','Citrus','Floral','Fresh']],
+ [/sangiovese|tempranillo|grenache|merlot|malbec|nebbiolo|red wine/i,'red wine',['Cherry','Plum','Black fruit','Herbs','Earthy','Tannic']],
+ [/white wine|pinot gris|pinot grigio|semillon|viognier|chenin/i,'white wine',['Apple','Pear','Citrus','Peach','Floral','Crisp']]
+];
+const generalNotes=['Red fruit','Black fruit','Citrus','Floral','Spice','Fresh','Smooth'];
+const personalKey=()=>currentUser?.id?'wineJournalTastingTags:v1:'+currentUser.id:null;
+function personalTags(){
+ const key=personalKey();
+ if(!key)return [];
+ try{
+  const list=JSON.parse(localStorage.getItem(key)||'[]');
+  return Array.isArray(list)?list.filter(tag=>typeof tag==='string'&&tag.length>0&&tag.length<=32).slice(0,24):[];
+ }catch{return []}
 }
-for(const id of ['newTags','reviewTags']){$(id).addEventListener('input',()=>renderTagButtons(id));renderTagButtons(id)}
+function sameTag(a,b){return a.toLocaleLowerCase()===b.toLocaleLowerCase()}
+function clearPersonalTagInputs(){for(const id of ['newTags','reviewTags']){$(id+'Custom').value='';$(id+'Status').textContent='';}}
+function renderBothTags(){for(const id of ['newTags','reviewTags'])renderTagButtons(id)}
+function savePersonalTags(id,tags,message){
+ const key=personalKey();
+ if(!key)return;
+ try{localStorage.setItem(key,JSON.stringify(tags));renderBothTags();$(id+'Status').textContent=message}
+ catch{$(id+'Status').textContent='Couldn’t save to My notes on this device. You can still type a tag for this review.'}
+}
+function addPersonalTag(id){
+ const field=$(id+'Custom'),tag=field.value.trim().replace(/\s+/g,' '),tags=personalTags();
+ if(!tag||tag.length>32||tag.includes(',')){$(id+'Status').textContent='Enter one tag, up to 32 characters, without a comma.';return;}
+ if(tags.some(t=>sameTag(t,tag))){$(id+'Status').textContent='That tag is already in My notes.';return;}
+ if(tags.length>=24){$(id+'Status').textContent='My notes is full. Remove one before adding another.';return;}
+ savePersonalTags(id,[...tags,tag],'Saved to My notes. Tap the tag to add it to this review.');
+ if(personalTags().some(t=>sameTag(t,tag)))field.value='';
+}
+function renderTagButtons(id){
+ const input=$(id),out=$(id+'Buttons'),selected=tagsFrom(input.value),saved=personalTags();
+ const grape=id==='newTags'?$('wineGrape').value:wines.find(w=>w.id===editingWineId)?.grape||'';
+ const style=tastingStyles.find(([pattern])=>pattern.test(grape));
+ const suggestions=(style?.[2]??generalNotes).filter(tag=>!saved.some(s=>sameTag(s,tag)));
+ $(id+'Prompt').textContent=style?'Ideas for '+style[1]+'. Pick only what you taste.':'Think about fruit, texture, and how it finishes.';
+ out.replaceChildren();
+ function group(title,items,personal=false){
+  if(!items.length)return;
+  const section=document.createElement('div');section.className='tag-group';
+  const heading=document.createElement('h3');heading.textContent=title;section.append(heading);
+  const row=document.createElement('div');row.className='tag-row';
+  for(const tag of items){
+   const chip=document.createElement('button');chip.type='button';chip.className='secondary tag-chip';
+   chip.textContent=tag;chip.dataset.tag=tag;chip.setAttribute('aria-label',tag);
+   const pressed=selected.some(t=>sameTag(t,tag));chip.setAttribute('aria-pressed',String(pressed));
+   chip.onclick=()=>{
+    const liveTags=tagsFrom(input.value),active=liveTags.some(t=>sameTag(t,tag));
+    const next=active?liveTags.filter(t=>!sameTag(t,tag)):[...liveTags,tag];
+    const value=next.join(', ');
+    if(next.length>25||value.length>500){$(id+'Status').textContent='Remove a tag before adding another.';return;}
+    input.value=value;renderTagButtons(id);
+    [...out.querySelectorAll('[data-tag]')].find(b=>sameTag(b.dataset.tag,tag))?.focus({preventScroll:true});
+   };
+   if(personal){
+    const pair=document.createElement('span');pair.className='tag-pair';
+    const remove=document.createElement('button');remove.type='button';remove.className='remove-tag';
+    remove.textContent='×';remove.setAttribute('aria-label','Remove '+tag+' from My notes');
+    remove.onclick=()=>{savePersonalTags(id,personalTags().filter(t=>!sameTag(t,tag)),'Removed from My notes. This review is unchanged.');out.querySelector('.tag-chip')?.focus({preventScroll:true});};
+    pair.append(chip,remove);row.append(pair);
+   }else row.append(chip);
+  }
+  section.append(row);out.append(section);
+ }
+ group('Suggestions',suggestions);
+ group('My notes',saved,true);
+ group('Other selected tags',selected.filter(t=>![...suggestions,...saved].some(s=>sameTag(s,t))));
+}
+for(const id of ['newTags','reviewTags']){
+ $(id).addEventListener('input',()=>renderTagButtons(id));
+ $(id+'Save').onclick=()=>addPersonalTag(id);
+ $(id+'Custom').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addPersonalTag(id)}};
+ renderTagButtons(id);
+}
+$('wineGrape').addEventListener('input',()=>renderTagButtons('newTags'));
 $('newTags').form.addEventListener('reset',()=>queueMicrotask(()=>renderTagButtons('newTags')));
 function openReview(w,reviewerId=currentUser.id){
  editingWineId=w.id;editingReviewerId=reviewerId;const r=reviews.find(r=>r.wine_id===w.id&&r.reviewer_id===reviewerId);
