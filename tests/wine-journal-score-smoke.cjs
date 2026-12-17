@@ -7,7 +7,7 @@ const origin = 'http://localhost:8888';
 const journalUrl = origin + '/wine-journal/';
 const stub = `
 export function createClient(){
- const user={id:'a',email:'tester@example.test'};
+ const user={id:new URL(location.href).searchParams.get('actor')||'a',email:'tester@example.test'};
  const bottles=[
   {id:'none',name:'Unrated Chardonnay',grape:'Chardonnay'},
   {id:'one',name:'Lime Ridge Riesling',grape:'Riesling',vintage:2024},
@@ -110,6 +110,18 @@ export function createClient(){
   assert.ok(await page.evaluate(()=>document.querySelector('#winePhoto').compareDocumentPosition(document.querySelector('#wineGrape'))&Node.DOCUMENT_POSITION_FOLLOWING));
   await page.locator('#wineName').fill('New unscored bottle');
   await page.locator('#wineGrape').fill('Shiraz');
+  const tags=page.locator('#newTagsButtons'),addForm=page.locator('#addForm');
+  await tags.getByRole('button',{name:'Black pepper',exact:true}).click();
+  assert.equal(await page.locator('#newTags').inputValue(),'Black pepper');
+  await page.locator('#wineGrape').fill('Riesling');
+  assert.equal(await tags.getByRole('button',{name:'Lime',exact:true}).getAttribute('aria-pressed'),'false');
+  assert.equal(await tags.getByRole('button',{name:'Black pepper',exact:true}).getAttribute('aria-pressed'),'true');
+  await addForm.locator('summary').click();await page.locator('#newTagsCustom').fill('Lemon sherbet');
+  await addForm.getByRole('button',{name:'Save tag'}).click();
+  assert.equal(await tags.getByRole('button',{name:'Lemon sherbet',exact:true}).getAttribute('aria-pressed'),'false');
+  await tags.getByRole('button',{name:'Lemon sherbet',exact:true}).click();
+  assert.equal(await page.locator('#newTags').inputValue(),'Black pepper, Lemon sherbet');
+  console.log('PASS style-based suggestions are optional and keep selections when grape changes');
   await newScore.fill('101');await page.getByRole('button',{name:'Save wine'}).click();
   assert.equal(await card('New unscored bottle').count(),0);
   await newScore.fill('');await page.getByRole('button',{name:'Save wine'}).click();
@@ -138,6 +150,19 @@ export function createClient(){
   assert.equal(await newCard.count(),1);
   assert.deepEqual(errors,[]);
   console.log('PASS retry saves only the review, without duplicate wine or photo uploads');
+  await page.reload();await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).waitFor();
+  await page.goto(journalUrl+'?actor=b');
+  await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  assert.equal(await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).count(),0);
+  await page.goto(journalUrl);
+  await page.getByRole('button',{name:'+ Add a wine',exact:true}).click();
+  await page.locator('#newTagsButtons').getByRole('button',{name:'Lemon sherbet',exact:true}).click();
+  await page.locator('#newTagsButtons').getByRole('button',{name:'Remove Lemon sherbet from My notes'}).click();
+  assert.equal(await page.locator('#newTags').inputValue(),'Lemon sherbet');
+  assert.equal(await page.locator('#newTagsButtons').getByRole('button',{name:'Remove Lemon sherbet from My notes'}).count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS custom tags survive reload, are scoped to the account, and removal preserves the review');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
 
