@@ -59,11 +59,16 @@ button.remove-tag{padding:4px 8px;background:#f8f2ef;color:#63213a;font-size:.75
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion:no-preference){.tag-chip{transition:background-color .15s,color .15s,transform .12s}}
 @media (prefers-reduced-motion:reduce){.tag-chip:active{transform:none}}
+#journalTools summary{cursor:pointer;padding:10px 8px;color:#63213a;font-size:.9rem;font-weight:700}
+#journalTools summary:focus-visible{outline:3px solid #c59ba9;outline-offset:2px}
+#journalTools .actions{margin:4px 0 0}
 </style>
 </head>
 <body><main>
 <header><div><span class="muted small">A collection of bottles and opinions</span><h1>Wine Journal</h1><p class="muted">Your wines, your reviews, your shared journal.</p></div><div class="actions">
 <a href="/wine-journal/classic.html">Classic journal</a>
+<button id="showJournalSetup" type="button" class="secondary" aria-controls="onboarding" aria-expanded="false" hidden>New or join</button>
+<button id="showDiscover" type="button" class="secondary" aria-controls="discover" aria-expanded="false" hidden>Discover</button>
 <button id="signOut" class="secondary" hidden>Sign out</button>
 </div></header>
 <p id="message" role="status" aria-live="polite">Checking your session…</p><button id="retryConnection" type="button" class="secondary" hidden>Retry connection</button>
@@ -89,23 +94,14 @@ button.remove-tag{padding:4px 8px;background:#f8f2ef;color:#63213a;font-size:.75
 <div class="actions"><button id="acceptInvite" hidden>Join this journal</button><button id="clearInvite" class="secondary">Dismiss invitation</button></div>
 </section>
 
-<section id="onboarding" class="panel" hidden>
-<h2>Get started</h2><p class="muted">Create your own private journal or join someone else's using a code.</p>
-<form id="createForm"><label for="newJournalName">Journal name</label>
-<input id="newJournalName" maxlength="100" placeholder="Our Wine Journal" required>
-<div class="actions"><button type="submit">Create a private journal</button></div></form>
-<form id="joinForm"><label for="joinCode">Or enter a 32-character invitation code</label>
-<input id="joinCode" maxlength="32" minlength="32" pattern="[0-9a-fA-F]{32}" autocomplete="off">
-<div class="actions"><button type="submit" class="secondary">Preview invitation</button></div>
-</form>
-</section>
-
-<section id="discover" class="panel" hidden><h2>Discover public journals</h2><input id="discoverSearch" placeholder="Search public journal names" aria-label="Search public journals"><label id="followingLabel" hidden><input type="checkbox" id="followingOnly"> Following only</label><div id="discoverList"></div><button id="returnJournal" type="button" class="secondary" hidden>Return to my journal</button></section>
 <section id="journal" hidden>
 <section class="panel"><div class="grid">
 <div><label for="journalPicker">Active journal</label><select id="journalPicker"></select></div>
 <div><label>Account</label><p id="accountLabel"></p></div></div>
-<div class="actions"><button id="showAdd">+ Add a wine</button><button class="secondary" id="showInvite">Invite someone</button><button class="secondary" id="showSettings">Settings</button></div>
+<div class="actions">
+<button id="showAdd">+ Log a wine</button>
+<details id="journalTools" hidden><summary>Journal tools</summary><div class="actions"><button class="secondary" id="showInvite">Invite someone</button><button class="secondary" id="showSettings">Settings</button></div></details>
+</div>
 </section>
 
 <section id="inviteManager" class="panel" hidden><h2>Invite another member</h2>
@@ -204,6 +200,18 @@ button.remove-tag{padding:4px 8px;background:#f8f2ef;color:#63213a;font-size:.75
 </fieldset>
 <div class="actions"><button type="submit">Save review</button><button type="button" id="hideReview" class="secondary">Cancel</button></div>
 </form></section>
+<section id="onboarding" class="panel" hidden>
+<h2 id="journalSetupHeading">Start or join a journal</h2><p class="muted">Create your own private journal or join someone else's using a code.</p>
+<form id="createForm"><label for="newJournalName">Journal name</label>
+<input id="newJournalName" maxlength="100" placeholder="Our Wine Journal" required>
+<div class="actions"><button type="submit">Create a private journal</button></div></form>
+<form id="joinForm"><label for="joinCode">Or enter a 32-character invitation code</label>
+<input id="joinCode" maxlength="32" minlength="32" pattern="[0-9a-fA-F]{32}" autocomplete="off">
+<div class="actions"><button type="submit" class="secondary">Preview invitation</button></div>
+</form>
+</section>
+
+<section id="discover" class="panel" hidden><h2 id="discoverHeading">Discover public journals</h2><input id="discoverSearch" placeholder="Search public journal names" aria-label="Search public journals"><label id="followingLabel" hidden><input type="checkbox" id="followingOnly"> Following only</label><div id="discoverList"></div><button id="returnJournal" type="button" class="secondary" hidden>Return to my journal</button></section>
 </main>
 <script type="module">
 const URL_BASE='https://fxsfiybuzvwjpqqmazdv.supabase.co';
@@ -253,9 +261,9 @@ async function verify(){
   renderBothTags();
   await checkBackend();
   show('auth',!currentUser);show('signOut',!!currentUser);
-  show('onboarding',false);show('journal',false);show('reviewPanel',false);show('discover',false);
+  showJournalSetup(false);show('journal',false);show('reviewPanel',false);showDiscover(false);show('showJournalSetup',!!currentUser);show('showDiscover',!!currentUser);
   if(!currentUser){if(getInviteFromUrl())await previewInvite(getInviteFromUrl());else show('invitePanel',false);
-   await loadPublicJournals();await loadDiscovery();alertUser('Browse public journals below. Sign in or create an account to add a wine.');return;}
+   await loadPublicJournals();await loadDiscovery();showDiscover(true);alertUser('Browse public journals below. Sign in or create an account to add a wine.');return;}
   $('accountLabel').textContent=currentUser.email||'Signed in';
   const existingProfile=await db.from('profiles').select('user_id').eq('user_id',currentUser.id).maybeSingle();
   if(existingProfile.error)throw existingProfile.error;
@@ -264,13 +272,25 @@ async function verify(){
   const code=getInviteFromUrl();
   if(code)await previewInvite(code);
   else show('invitePanel',false);
-  show('onboarding',true);
+  showJournalSetup(!activeId);
   if(activeId)await loadJournal();
-  await loadDiscovery();
   alertUser(activeId?'Your journal is ready.':'Create a private journal or join using an invitation.');
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true);show('auth',!currentUser);show('journal',false);show('onboarding',false);show('reviewPanel',false);show('signOut',!!currentUser)}
  finally{loading=false}
 }
+function showJournalSetup(open){show('onboarding',open);$('showJournalSetup').setAttribute('aria-expanded',String(open))}
+function showDiscover(open){show('discover',open);$('showDiscover').setAttribute('aria-expanded',String(open))}
+$('showJournalSetup').onclick=()=>{
+ const open=$('onboarding').hidden;showJournalSetup(open);
+ if(open){showDiscover(false);$('journalSetupHeading').scrollIntoView({block:'start'});}
+};
+$('showDiscover').onclick=async()=>{
+ if(!$('discover').hidden){showDiscover(false);return;}
+ const btn=$('showDiscover');btn.disabled=true;
+ try{await loadDiscovery();showDiscover(true);if(memberships.length)showJournalSetup(false);$('discoverHeading').scrollIntoView({block:'start'});}
+ catch(err){alertUser('Could not load public journals. '+friendlyError(err));}
+ finally{btn.disabled=false}
+};
 async function listMemberships(preferred){
  const {data,error}=await db.from('journal_members').select('journal_id,role,journals(id,name,visibility)').eq('user_id',currentUser.id);
  if(error)throw error;
@@ -341,7 +361,7 @@ $('signOut').onclick=async()=>{if(bottleSaveBusy)return;await db.auth.signOut({s
 $('createForm').onsubmit=async e=>{
  e.preventDefault();try{
   const id=await rpc('wj_create_journal',{p_name:$('newJournalName').value.trim()});
-  await listMemberships(id);await loadJournal();alertUser('Private journal created. You can invite Beth or anyone else.');
+  await listMemberships(id);await loadJournal();showJournalSetup(false);alertUser('Private journal created. You can invite Beth or anyone else.');
   $('newJournalName').value='';
  }catch(err){alertUser('Could not create journal: '+err.message)}
 };
@@ -349,7 +369,7 @@ $('joinForm').onsubmit=async e=>{e.preventDefault();const code=$('joinCode').val
 $('acceptInvite').onclick=async()=>{
  if(!currentUser||!pendingInvite)return;const btn=$('acceptInvite');btn.disabled=true;
  try{const id=await rpc('wj_redeem_invitation',{p_code:pendingInvite});
-  eraseInviteUrl();pendingInvite=null;show('invitePanel',false);await listMemberships(id);await loadJournal();alertUser('You joined the journal.');
+  eraseInviteUrl();pendingInvite=null;show('invitePanel',false);await listMemberships(id);await loadJournal();showJournalSetup(false);alertUser('You joined the journal.');
  }catch(err){alertUser('Unable to join: '+err.message)}
  finally{btn.disabled=false}
 };
@@ -367,7 +387,7 @@ async function loadPublicJournals(){
  publicJournals.forEach(j=>{const option=document.createElement('option');option.value=j.id;option.textContent=j.name;picker.append(option)});
  activeId=publicJournals[0]?.id||null;
  $('accountLabel').textContent='Public read-only';
- for(const button of ['showAdd','showInvite','showSettings'])show(button,false);
+ for(const button of ['showAdd','showInvite','showSettings','journalTools'])show(button,false);
  if(activeId)await loadJournal();
 }
 let discoverRows=[],followIds=new Set();
@@ -376,7 +396,7 @@ async function loadDiscovery(){
  if(res.error)throw res.error;
  discoverRows=res.data||[];followIds=new Set();
  if(currentUser){const f=await db.from('journal_follows').select('journal_id');if(f.error)throw f.error;followIds=new Set((f.data||[]).map(x=>x.journal_id));}
- show('discover',true);show('followingLabel',!!currentUser);renderDiscovery();
+ show('followingLabel',!!currentUser);renderDiscovery();
 }
 function renderDiscovery(){
  const out=$('discoverList');out.replaceChildren();const q=$('discoverSearch').value.trim().toLowerCase();
@@ -388,8 +408,8 @@ function renderDiscovery(){
  card.append(actions);out.append(card);}
 }
 $('discoverSearch').oninput=renderDiscovery;$('followingOnly').onchange=renderDiscovery;
-$('returnJournal').onclick=async()=>{try{await listMemberships();await loadJournal();show('returnJournal',false)}catch(e){alertUser(friendlyError(e))}};
-$('journalSettings').onsubmit=async e=>{e.preventDefault();const me=memberships.find(m=>m.journal_id===activeId);if(!me||!['owner','admin'].includes(me.role))return;const visibility=$('journalVisibility').value;if(visibility==='public'&&me.journals.visibility!=='public'&&!confirm('Make this journal and its reviews publicly readable?'))return;try{const result=await db.from('journals').update({name:$('journalName').value.trim(),visibility}).eq('id',activeId).select('id').single();if(result.error)throw result.error;await listMemberships(activeId);await loadJournal();await loadDiscovery();alertUser('Journal settings saved.')}catch(err){alertUser(friendlyError(err))}};
+$('returnJournal').onclick=async()=>{try{await listMemberships();await loadJournal();show('returnJournal',false);showDiscover(false);$('journal').scrollIntoView({block:'start'})}catch(e){alertUser(friendlyError(e))}};
+$('journalSettings').onsubmit=async e=>{e.preventDefault();const me=memberships.find(m=>m.journal_id===activeId);if(!me||!['owner','admin'].includes(me.role))return;const visibility=$('journalVisibility').value;if(visibility==='public'&&me.journals.visibility!=='public'&&!confirm('Make this journal and its reviews publicly readable?'))return;try{const result=await db.from('journals').update({name:$('journalName').value.trim(),visibility}).eq('id',activeId).select('id').single();if(result.error)throw result.error;await listMemberships(activeId);await loadJournal();if(!$('discover').hidden)await loadDiscovery();alertUser('Journal settings saved.')}catch(err){alertUser(friendlyError(err))}};
 async function loadJournal(){
 
  if(!activeId)return;
@@ -416,6 +436,8 @@ async function loadJournal(){
  show('showAdd',!!currentUser&&!!me);
  show('showSettings',!!currentUser&&!!me);
  show('showInvite',!!currentUser&&!!me&&['owner','admin'].includes(me.role));
+ show('journalTools',!!currentUser&&!!me);
+ $('journalTools').open=false;
  renderWines();
 }
 function displayName(id){return profiles.get(id)||'Reviewer'}
