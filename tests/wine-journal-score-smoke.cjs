@@ -21,8 +21,15 @@ export function createClient(){
  ];
  const profiles=[{user_id:'a',display_name:'Alex'},{user_id:'b',display_name:'Sam'}];
  const ok=data=>({data,error:null});
+ const fail=message=>({data:null,error:{message}});
+ let attempts=0, reviewAttempts=0;
+ window.testWrites={upload:0,wines:0,reviews:0};
  return {
   auth:{getUser:async()=>ok({user}),onAuthStateChange:()=>{}},rpc:async()=>ok([]),
+  storage:{from:()=>({
+   upload:async()=>{window.testWrites.upload++;return ++attempts===1?fail('Upload lost connection'):ok({});},
+   createSignedUrl:async()=>attempts<2?fail('Not found'):ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII='})
+  })},
   from(table){
    const eq={},ins={};let change=null;
    const run=()=>{
@@ -42,6 +49,11 @@ export function createClient(){
    const q={select:()=>q,eq:(k,v)=>{eq[k]=v;return q},in:(k,v)=>{ins[k]=v;return q},order:()=>q,
     insert:async row=>{if(table==='wines')bottles.push(row);if(table==='wine_reviews')notes.push(row);return ok(row)},
     update:row=>{change=row;return q},single:async()=>run(),
+    upsert:async row=>{
+     if(table==='wines'){window.testWrites.wines++;if(!bottles.some(w=>w.id===row.id))bottles.push(row);}
+     if(table==='wine_reviews'){window.testWrites.reviews++;if(++reviewAttempts===1)return fail('Review save interrupted');notes.push(row);}
+     return ok(row);
+    },
     maybeSingle:async()=>ok(run().data?.[0]??null),
     then:(res,rej)=>Promise.resolve(run()).then(res,rej)};
    return q;
@@ -94,14 +106,38 @@ export function createClient(){
   await newScore.waitFor();
   assert.equal(await newScore.inputValue(),'');
   assert.equal(await newScore.getAttribute('inputmode'),'numeric');
-  assert.ok(await page.evaluate(()=>document.querySelector('#newScore').compareDocumentPosition(document.querySelector('#winePhoto'))&Node.DOCUMENT_POSITION_FOLLOWING));
+  assert.ok(await page.evaluate(()=>document.querySelector('#wineGrape').compareDocumentPosition(document.querySelector('#newScore'))&Node.DOCUMENT_POSITION_FOLLOWING));
+  assert.ok(await page.evaluate(()=>document.querySelector('#winePhoto').compareDocumentPosition(document.querySelector('#wineGrape'))&Node.DOCUMENT_POSITION_FOLLOWING));
   await page.locator('#wineName').fill('New unscored bottle');
   await page.locator('#wineGrape').fill('Shiraz');
   await newScore.fill('101');await page.getByRole('button',{name:'Save wine'}).click();
   assert.equal(await card('New unscored bottle').count(),0);
   await newScore.fill('');await page.getByRole('button',{name:'Save wine'}).click();
-  await card('New unscored bottle').getByText('Not rated yet').waitFor();
+  await page.getByText('Add a bottle photo before saving.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.testWrites),{upload:0,wines:0,reviews:0});
+  const fixture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=','base64');
+  assert.equal(await page.locator('#wineCamera').getAttribute('capture'),'environment');
+  await page.locator('#winePhoto').setInputFiles({name:'bottle.png',mimeType:'image/png',buffer:fixture});
+  await page.locator('#bottlePhotoPreview').waitFor();
+  await page.locator('#newNotes').fill('Saved after retry');
+  await page.getByRole('button',{name:'Save wine'}).click();
+  await page.getByText('Upload lost connection',{exact:false}).waitFor();
+  assert.equal(await page.locator('#newNotes').inputValue(),'Saved after retry');
+  assert.equal(await page.locator('#bottlePhotoPreview').isVisible(),true);
+  assert.deepEqual(await page.evaluate(()=>window.testWrites),{upload:1,wines:0,reviews:0});
+  console.log('PASS required photo blocks no-photo saves, and failed upload keeps the draft');
+  await page.getByRole('button',{name:'Retry save'}).click();
+  await page.getByText('Your bottle is saved, but the review didn’t save.',{exact:false}).waitFor();
+  assert.equal(await page.locator('#newNotes').inputValue(),'Saved after retry');
+  assert.deepEqual(await page.evaluate(()=>window.testWrites),{upload:2,wines:1,reviews:1});
+  await page.getByRole('button',{name:'Retry save'}).click();
+  const newCard=card('New unscored bottle');
+  await newCard.getByText('Not rated yet').waitFor();
+  await newCard.getByText('Saved after retry').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.testWrites),{upload:2,wines:1,reviews:2});
+  assert.equal(await newCard.count(),1);
   assert.deepEqual(errors,[]);
-  console.log('PASS add score is first, unfilled, range-checked, and optional');
+  console.log('PASS retry saves only the review, without duplicate wine or photo uploads');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
+
