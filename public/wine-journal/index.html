@@ -38,6 +38,11 @@ input[type=checkbox]{width:auto}textarea{min-height:100px}label{display:block;fo
 <label for="password">Password</label><input id="password" type="password" minlength="8" required autocomplete="current-password">
 <div class="actions"><button type="submit" id="authSubmit">Sign in</button><button type="button" class="secondary" id="toggleAuth">Create an account</button></div>
 </form>
+<div id="googleAuth" hidden>
+<p class="muted small">Or use your Google account</p>
+<div class="actions"><button type="button" class="secondary" id="continueGoogle">Continue with Google</button></div>
+<p class="muted small">Already have a journal? Use the same verified email as your existing account.</p>
+</div>
 </section>
 
 <section id="invitePanel" class="panel" hidden>
@@ -112,6 +117,8 @@ const URL_BASE='https://fxsfiybuzvwjpqqmazdv.supabase.co';
 const KEY='sb_publishable_z4ZRsKP5JWaGxEFPihqDzQ_ayiaNXIb';
 const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
 const db=createClient(URL_BASE,KEY);
+// Enable only after Google OAuth is configured and verified in the target environment.
+const GOOGLE_SIGN_IN_ENABLED=true;
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const alertUser=t=>{$('message').textContent=t};
@@ -122,6 +129,20 @@ let currentUser=null,memberships=[],activeId=null,memberRows=[],profiles=new Map
 let loading=false;
 function show(id,yes){$(id).hidden=!yes}
 function getInviteFromUrl(){const p=new URLSearchParams(location.hash.slice(1));const code=p.get('invite');if(code&&/^[0-9a-f]{32}$/i.test(code))localStorage.setItem('winePendingInvite',code);return code||localStorage.getItem('winePendingInvite')}
+function oauthCallbackFailed(){
+ const u=new URL(location.href);
+ const hash=new URLSearchParams(u.hash.slice(1));
+ const isError=p=>p.has('error')&&(p.has('error_description')||p.has('error_code'));
+ const inQuery=isError(u.searchParams),inHash=isError(hash);
+ if(!inQuery&&!inHash)return false;
+ for(const key of ['error','error_code','error_description']){
+  if(inQuery)u.searchParams.delete(key);
+  if(inHash)hash.delete(key);
+ }
+ if(inHash)u.hash=hash.toString();
+ history.replaceState(null,'',u);
+ return true;
+}
 function eraseInviteUrl(){localStorage.removeItem('winePendingInvite');const u=new URL(location.href);u.hash='';history.replaceState(null,'',u)}
 async function rpc(name,args){const r=await db.rpc(name,args);if(r.error)throw r.error;return r.data}
 async function checkBackend(){
@@ -142,7 +163,7 @@ async function verify(){
   $('accountLabel').textContent=currentUser.email||'Signed in';
   const existingProfile=await db.from('profiles').select('user_id').eq('user_id',currentUser.id).maybeSingle();
   if(existingProfile.error)throw existingProfile.error;
-  if(!existingProfile.data)await rpc('wj_save_profile',{p_display_name:currentUser.user_metadata?.display_name||'Wine lover'});
+  if(!existingProfile.data)await rpc('wj_save_profile',{p_display_name:String(currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.name||'Wine lover').trim().slice(0,60)||'Wine lover'});
   await listMemberships();
   const code=getInviteFromUrl();
   if(code)await previewInvite(code);
@@ -176,8 +197,36 @@ async function previewInvite(code){
  }catch(err){show('invitePanel',true);show('acceptInvite',false);$('inviteInfo').textContent=err.message;}
 }
 $('toggleAuth').onclick=()=>{isSigningUp=!isSigningUp;show('nameRow',isSigningUp);$('authHeading').textContent=isSigningUp?'Create your account':'Sign in';$('authSubmit').textContent=isSigningUp?'Create account':'Sign in';$('toggleAuth').textContent=isSigningUp?'Already have an account? Sign in':'Create an account';$('password').autocomplete=isSigningUp?'new-password':'current-password'};
+show('googleAuth',GOOGLE_SIGN_IN_ENABLED);
+$('continueGoogle').onclick=async()=>{
+ if(!GOOGLE_SIGN_IN_ENABLED)return;
+ const btn=$('continueGoogle'),emailBtn=$('authSubmit');
+ if(btn.disabled||emailBtn.disabled)return;
+ btn.disabled=true;emailBtn.disabled=true;
+ let redirecting=false;
+ try{
+  // Preserve the invite locally. Do not send it as a Google redirect parameter.
+  getInviteFromUrl();
+  alertUser('Opening Google…');
+  const {error}=await db.auth.signInWithOAuth({
+   provider:'google',
+   options:{redirectTo:location.origin+location.pathname}
+  });
+  if(error)throw error;
+  redirecting=true;
+ }catch(err){
+  alertUser(/not enabled|unsupported provider/i.test(err?.message||'')?
+   'Google sign-in isn’t available yet. You can still sign in with email.':
+   'Could not open Google sign-in. Try again or use email.');
+ }finally{
+  if(!redirecting){btn.disabled=false;emailBtn.disabled=false}
+ }
+};
+window.addEventListener('pageshow',event=>{
+ if(event.persisted){$('continueGoogle').disabled=false;$('authSubmit').disabled=false}
+});
 $('authForm').onsubmit=async e=>{
- e.preventDefault();const btn=$('authSubmit');btn.disabled=true;
+ e.preventDefault();const btn=$('authSubmit');if(btn.disabled)return;btn.disabled=true;
  try{
   const email=$('email').value.trim(),password=$('password').value;
   if(isSigningUp){
@@ -436,7 +485,9 @@ $('addForm').onsubmit=async e=>{
  }catch(err){alertUser('Wine not saved: '+err.message)}
  finally{submit.disabled=false}
 };
+const callbackFailed=oauthCallbackFailed();
 await verify();
+if(callbackFailed&&!currentUser&&GOOGLE_SIGN_IN_ENABLED)alertUser('Google sign-in wasn’t completed. Try again or use email.');
 db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){setTimeout(()=>verify(),0)}});
 </script>
 </body></html>
