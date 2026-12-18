@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-17T23:38:58Z",
+  "generated_at": "2026-12-18T23:43:39Z",
   "records": [
     {
       "product_id": "cocobella-original-1l",
@@ -77,25 +77,9 @@
     {
       "product_id": "cocobella-original-1l",
       "store_id": "drakes_findon",
-      "status": "current",
-      "last_attempt_at": "2026-12-17T23:38:58Z",
-      "observation": {
-        "product_id": "cocobella-original-1l",
-        "store_id": "drakes_findon",
-        "retailer_product_id": "cocobella-coconut-water-straight-up-1l",
-        "retailer_store_id": "079",
-        "source": "drakes_direct",
-        "source_url": "https://079.drakes.com.au/lines/cocobella-coconut-water-straight-up-1l",
-        "currency": "AUD",
-        "scope": "store_online",
-        "verified": true,
-        "observed_at": "2026-12-17T23:38:58Z",
-        "availability": "in_stock",
-        "multibuy": null,
-        "offer_text": null,
-        "price_cents": 490,
-        "expires_at": "2026-12-19T11:38:58Z"
-      },
+      "status": "failed",
+      "last_attempt_at": "2026-12-18T23:43:39Z",
+      "observation": null,
       "last_success": {
         "product_id": "cocobella-original-1l",
         "store_id": "drakes_findon",
@@ -113,7 +97,7 @@
         "price_cents": 490,
         "expires_at": "2026-12-19T11:38:58Z"
       },
-      "message": "Current verified branch observation."
+      "message": "Source returned HTTP 403; no automatic retry"
     },
     {
       "product_id": "cocobella-original-1l",
@@ -171,7 +155,7 @@
     }
   ],
   "coverage": {
-    "current": 1,
+    "current": 0,
     "total": 15
   }
 }
