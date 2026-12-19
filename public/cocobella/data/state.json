@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-18T23:43:39Z",
+  "generated_at": "2026-12-19T23:04:11Z",
   "records": [
     {
       "product_id": "cocobella-original-1l",
@@ -78,7 +78,7 @@
       "product_id": "cocobella-original-1l",
       "store_id": "drakes_findon",
       "status": "failed",
-      "last_attempt_at": "2026-12-18T23:43:39Z",
+      "last_attempt_at": "2026-12-19T23:04:11Z",
       "observation": null,
       "last_success": {
         "product_id": "cocobella-original-1l",
