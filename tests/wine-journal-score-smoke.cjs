@@ -7,14 +7,21 @@ const origin = 'http://localhost:8888';
 const journalUrl = origin + '/wine-journal/';
 const stub = `
 export function createClient(){
- const mode=new URL(location.href).searchParams.get('mode');
+ const params=new URL(location.href).searchParams;
+ const mode=params.get('mode');
+ const shared=mode==='shared';
+ const createForSam=shared&&params.get('create')==='1';
+ const editForSam=shared&&params.get('edit')==='1';
+ // Synthetic backend state survives navigation in this test tab, never reaching Supabase.
+ const key='wine-journal-shared-review-fixture';
+ const saved=shared?JSON.parse(sessionStorage.getItem(key)||'null'):null;
  const user=mode==='guest'?null:{id:new URL(location.href).searchParams.get('actor')||'a',email:'tester@example.test'};
- const bottles=[
+ const bottles=saved?.bottles||[
   {id:'none',name:'Unrated Chardonnay',grape:'Chardonnay'},
   {id:'one',name:'Lime Ridge Riesling',grape:'Riesling',vintage:2024},
   {id:'two',name:'Hillside Shiraz',grape:'Shiraz',vintage:2022},
  ];
- const notes=[
+ const notes=saved?.notes||[
   {wine_id:'none',reviewer_id:'a',score:null,notes:'Soft finish',tags:[]},
   {wine_id:'one',reviewer_id:'a',score:87,notes:'Lime peel and white flowers',tags:['Lime']},
   {wine_id:'two',reviewer_id:'a',score:91,notes:'Blackberry and pepper',tags:['Pepper']},
@@ -24,37 +31,47 @@ export function createClient(){
  const ok=data=>({data,error:null});
  const fail=message=>({data:null,error:{message}});
  let attempts=0, reviewAttempts=0;
+ const photos=new Set(saved?.photos||[]);
+ const persist=()=>{if(shared)sessionStorage.setItem(key,JSON.stringify({bottles,notes,photos:[...photos]}));};
  window.testWrites={upload:0,wines:0,reviews:0};
  return {
   auth:{getUser:async()=>ok({user}),onAuthStateChange:()=>{}},rpc:async(name,args)=>ok(name==='wj_preview_invitation'&&/^[0-9a-f]{32}$/.test(args?.p_code||'')?[{journal_name:'Invitation journal',owner_name:'Test owner',expires_at:'2028-01-01'}]:[]),
   storage:{from:()=>({
-   upload:async()=>{window.testWrites.upload++;return ++attempts===1?fail('Upload lost connection'):ok({});},
-   createSignedUrl:async()=>attempts<2?fail('Not found'):ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII='})
+   upload:async(path)=>{window.testWrites.upload++;if(!shared&&++attempts===1)return fail('Upload lost connection');photos.add(path);persist();return ok({});},
+   createSignedUrl:async(path)=>(shared?!photos.has(path):attempts<2)?fail('Not found'):ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII='})
   })},
   from(table){
    const eq={},ins={};let change=null;
    const run=()=>{
     if(change){
      const target=notes.find(n=>Object.entries(eq).every(([k,v])=>n[k]===v));
+     if(shared&&(!target||(target.reviewer_id!==user?.id&&!editForSam)))return fail('Denied fixture edit');
      if(target)Object.assign(target,change);
-     return ok(target);
+     persist();return ok(target);
     }
     if(table==='profiles')return ok(profiles.filter(p=>Object.entries(eq).every(([k,v])=>p[k]===v)));
     if(table==='journals')return ok([{id:'public1',name:'Public test journal',visibility:'public'}]);
     if(table==='journal_members')return ok(mode==='new'?[]:eq.user_id?[{journal_id:'j',role:'owner',journals:{name:'Test journal',visibility:'private'}}]:[
-     {user_id:'a',role:'owner'},{user_id:'b',role:'member',allow_member_edits:false,allow_member_creation:false}
+     {user_id:'a',role:'owner'},{user_id:'b',role:'member',allow_member_edits:editForSam,allow_member_creation:createForSam}
     ]);
     if(table==='wines')return ok(bottles);
     if(table==='wine_reviews')return ok(notes.filter(n=>!ins.wine_id||ins.wine_id.includes(n.wine_id)));
     return ok([]);
    };
    const q={select:()=>q,eq:(k,v)=>{eq[k]=v;return q},in:(k,v)=>{ins[k]=v;return q},order:()=>q,
-    insert:async row=>{if(table==='wines')bottles.push(row);if(table==='wine_reviews')notes.push(row);return ok(row)},
+    insert:async row=>{
+     if(table==='wines')bottles.push(row);
+     if(table==='wine_reviews'){
+      if(shared&&(row.reviewer_id!==user?.id&&!createForSam||notes.some(n=>n.wine_id===row.wine_id&&n.reviewer_id===row.reviewer_id)))return fail('Denied or duplicate fixture insert');
+      notes.push(row);
+     }
+     persist();return ok(row);
+    },
     update:row=>{change=row;return q},single:async()=>run(),
     upsert:async row=>{
      if(table==='wines'){window.testWrites.wines++;if(!bottles.some(w=>w.id===row.id))bottles.push(row);}
-     if(table==='wine_reviews'){window.testWrites.reviews++;if(++reviewAttempts===1)return fail('Review save interrupted');notes.push(row);}
-     return ok(row);
+     if(table==='wine_reviews'){window.testWrites.reviews++;if(!shared&&++reviewAttempts===1)return fail('Review save interrupted');notes.push(row);}
+     persist();return ok(row);
     },
     maybeSingle:async()=>ok(run().data?.[0]??null),
     then:(res,rej)=>Promise.resolve(run()).then(res,rej)};
@@ -189,6 +206,60 @@ export function createClient(){
   assert.equal(await page.getByRole('button',{name:'+ Log a wine',exact:true}).isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log('PASS first-time setup, pending invitations and guest browsing remain available');
+  const sharedUrl=(create,edit)=>journalUrl+'?mode=shared&create='+Number(create)+'&edit='+Number(edit);
+  const bottle=card('Shared review fixture');
+  const addSam=bottle.getByRole('button',{name:'Add Sam’s review',exact:true});
+  const editSam=bottle.getByRole('button',{name:'Update Sam’s review',exact:true});
+  const saveSam=async(button,score,previous)=>{
+   await button.click();
+   const field=page.locator('#reviewScore');
+   await field.waitFor();
+   assert.equal(await field.inputValue(),previous);
+   await field.fill(String(score));
+   await page.getByRole('button',{name:'Save review',exact:true}).click();
+   await page.getByText('Review saved.',{exact:true}).waitFor();
+  };
+  const assertShared=async(score,mean)=>{
+   await bottle.locator('.reviewer-scores li').nth(1).waitFor();
+   assert.deepEqual(await bottle.locator('.reviewer-scores li').allTextContents(),['Alex 91 / 100','Sam '+score+' / 100']);
+   assert.equal((await bottle.locator('.score-badge').innerText()).replace(/\s+/g,' ').trim(), mean+' / 100 Shared average');
+   const photo=bottle.getByRole('img',{name:'Wine bottle'});
+   await photo.scrollIntoViewIfNeeded();
+   await page.waitForFunction(img=>img.complete&&img.naturalWidth>0,await photo.elementHandle());
+   assert.equal(await bottle.count(),1);
+  };
+  // Edit permission alone must not let Alex create Sam’s review.
+  await page.goto(sharedUrl(false,true));
+  await page.getByRole('button',{name:'+ Log a wine',exact:true}).click();
+  await page.locator('#wineName').fill('Shared review fixture');
+  await page.locator('#wineGrape').fill('Shiraz');
+  await page.locator('#newScore').fill('91');
+  await page.locator('#winePhoto').setInputFiles({name:'bottle.png',mimeType:'image/png',buffer:fixture});
+  await page.getByRole('button',{name:'Save wine',exact:true}).click();
+  await bottle.waitFor();
+  assert.equal(await addSam.count(),0);
+  assert.deepEqual(await page.evaluate(()=>window.testWrites),{upload:1,wines:1,reviews:1});
+  // Create permission suffices to add Sam’s score, but cannot edit it.
+  await page.goto(sharedUrl(true,false));
+  await saveSam(addSam,88,'');
+  await assertShared(88,89.5);
+  assert.equal(await editSam.count(),0);
+  assert.equal(await page.evaluate(()=>window.testWrites.upload),0);
+  await page.reload();
+  await assertShared(88,89.5);
+  assert.equal(await editSam.count(),0);
+  console.log('PASS shared-review create opt-in preserves the photo and both scores on reload');
+  // Edit permission alone can update Sam’s existing review without changing Alex’s.
+  await page.goto(sharedUrl(false,true));
+  await saveSam(editSam,90,'88');
+  await assertShared(90,90.5);
+  assert.equal(await page.evaluate(()=>window.testWrites.upload),0);
+  await page.goto(sharedUrl(false,false));
+  await assertShared(90,90.5);
+  assert.equal(await addSam.count(),0);
+  assert.equal(await editSam.count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS shared-review edit opt-in updates only the selected reviewer; opted-out actions stay hidden');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
 
