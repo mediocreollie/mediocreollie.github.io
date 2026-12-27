@@ -62,6 +62,21 @@ button.remove-tag{padding:4px 8px;background:#f8f2ef;color:#63213a;font-size:.75
 #journalTools summary{cursor:pointer;padding:10px 8px;color:#63213a;font-size:.9rem;font-weight:700}
 #journalTools summary:focus-visible{outline:3px solid #c59ba9;outline-offset:2px}
 #journalTools .actions{margin:4px 0 0}
+/* Photo-first feed: reserve the entire frame before requesting any image. */
+#wineList{max-width:580px;margin:0 auto}
+#wineList .card{padding:0;margin:14px 0 22px;background:#fff;border:1px solid #e9dedb;border-radius:14px;overflow:hidden}
+.feed-caption{padding:14px;min-width:0}
+.feed-photo{position:relative;display:grid;place-items:center;aspect-ratio:4/3;margin:0;background:#eee8e2;overflow:hidden;color:#665b58}
+html[data-feed-ratio="tall"] .feed-photo{aspect-ratio:4/5}
+.feed-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.feed-photo-status{padding:12px;text-align:center;font-size:.85rem}
+.feed-photo[data-state="ready"] .feed-photo-status{visibility:hidden}
+.feed-photo:not([data-state="ready"]) img{visibility:hidden}
+.feed-notes{border-top:1px solid #eee4df;margin-top:12px}
+.feed-notes summary{cursor:pointer;padding:12px 0;color:#63213a;font-size:.91rem;font-weight:650;min-height:44px}
+.feed-notes summary:focus-visible{outline:3px solid #c59ba9}
+.feed-caption .review{overflow-wrap:anywhere}
+@media(max-width:480px){#wineList .feed-caption{padding:12px}.feed-caption .score-badge{min-width:90px;max-width:116px;padding:7px}.feed-caption .wine-overview{gap:8px}.feed-caption .wine-overview h3{font-size:1.2rem}}
 </style>
 </head>
 <body><main>
@@ -227,7 +242,37 @@ function friendlyError(err){const msg=String(err?.message||err||'Unknown error')
 $('retryConnection').onclick=()=>verify();
 const tagsFrom=s=>[...new Set(String(s||'').split(',').map(v=>v.trim()).filter(Boolean))].slice(0,25);
 let currentUser=null,memberships=[],activeId=null,memberRows=[],profiles=new Map(),wines=[],reviews=[],isSigningUp=false,pendingInvite=null,editingWineId=null,editingReviewerId=null;
-let loading=false;
+let loading=false, verifyAgain=false;
+// Only memory, never localStorage; invalidate both resolved and in-flight URLs
+// when the authenticated account or selected journal changes.
+let photoEpoch=0, journalLoad=0, photoObserver=null;
+const photoURLs=new Map();
+const PHOTO_TTL=300, PHOTO_MARGIN=30000;
+document.documentElement.dataset.feedRatio=new URLSearchParams(location.search).get('feedRatio')==='tall'?'tall':'short';
+function resetPhotoContext(){
+ photoEpoch++;journalLoad++;photoURLs.clear();photoObserver?.disconnect();photoObserver=null;
+ $('wineList').replaceChildren();$('wineCount').textContent='';
+ wines=[];reviews=[];memberRows=[];profiles=new Map();
+}
+function selectJournal(id){if(activeId!==id){resetPhotoContext();activeId=id;}}
+function photoContext(){return {epoch:photoEpoch,user:currentUser?.id||null,journal:activeId}}
+function photoContextIs(c){return c.epoch===photoEpoch&&c.user===(currentUser?.id||null)&&c.journal===activeId}
+function privatePhotoURL(path,c){
+ const key=JSON.stringify([c.user,c.journal,path]);
+ const cached=photoURLs.get(key);
+ if(cached?.pending)return cached.pending;
+ if(cached?.url&&cached.expires>Date.now()+PHOTO_MARGIN)return Promise.resolve(cached.url);
+ const started=Date.now(), entry={};
+ entry.pending=Promise.resolve().then(async()=>{
+  if(!photoContextIs(c))return null;
+  const r=await db.storage.from('wine-private-photos').createSignedUrl(path,PHOTO_TTL);
+  if(r.error||!r.data?.signedUrl)throw r.error||Error('Photo unavailable');
+  if(!photoContextIs(c))return null;
+  entry.url=r.data.signedUrl;entry.expires=started+PHOTO_TTL*1000;return entry.url;
+ }).finally(()=>{entry.pending=null;if(!entry.url&&photoURLs.get(key)===entry)photoURLs.delete(key)});
+ photoURLs.set(key,entry);return entry.pending;
+}
+
 function show(id,yes){$(id).hidden=!yes}
 function getInviteFromUrl(){const p=new URLSearchParams(location.hash.slice(1));const code=p.get('invite');if(code&&/^[0-9a-f]{32}$/i.test(code))localStorage.setItem('winePendingInvite',code);return code||localStorage.getItem('winePendingInvite')}
 function oauthCallbackFailed(){
@@ -251,12 +296,12 @@ async function checkBackend(){
  if(error)throw Error('The journal service is temporarily unavailable. You can use the classic journal.');
 }
 async function verify(){
- if(loading)return;loading=true;show('retryConnection',false);
+ if(loading){verifyAgain=true;return}loading=true;show('retryConnection',false);
  try{
   const {data,error}=await db.auth.getUser();
   if(error && error.name!=='AuthSessionMissingError')throw error;
   const nextUser=data?.user||null;
-  if(currentUser?.id&&currentUser.id!==nextUser?.id){clearBottleDraft();clearPersonalTagInputs();}
+  if((currentUser?.id||null)!==(nextUser?.id||null)){resetPhotoContext();clearBottleDraft();clearPersonalTagInputs();}
   currentUser=nextUser;
   renderBothTags();
   await checkBackend();
@@ -276,7 +321,7 @@ async function verify(){
   if(activeId)await loadJournal();
   alertUser(activeId?'Your journal is ready.':'Create a private journal or join using an invitation.');
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true);show('auth',!currentUser);show('journal',false);show('onboarding',false);show('reviewPanel',false);show('signOut',!!currentUser)}
- finally{loading=false}
+ finally{loading=false;if(verifyAgain){verifyAgain=false;setTimeout(()=>verify(),0)}}
 }
 function showJournalSetup(open){show('onboarding',open);$('showJournalSetup').setAttribute('aria-expanded',String(open))}
 function showDiscover(open){show('discover',open);$('showDiscover').setAttribute('aria-expanded',String(open))}
@@ -297,7 +342,7 @@ async function listMemberships(preferred){
  memberships=data||[];
  const allowed=memberships.map(x=>x.journal_id);
  const saved=localStorage.getItem('wineJournalActiveId');
- activeId=allowed.includes(preferred)?preferred:allowed.includes(saved)?saved:allowed[0]||null;
+ selectJournal(allowed.includes(preferred)?preferred:allowed.includes(saved)?saved:allowed[0]||null);
  const selector=$('journalPicker');selector.innerHTML='';
  memberships.forEach(m=>{const o=document.createElement('option');o.value=m.journal_id;o.textContent=m.journals?.name||'Journal';selector.append(o)});
  if(activeId){selector.value=activeId;localStorage.setItem('wineJournalActiveId',activeId)}
@@ -357,7 +402,7 @@ $('authForm').onsubmit=async e=>{
   $('password').value='';
  }catch(err){alertUser(friendlyError(err));show('retryConnection',true)}finally{btn.disabled=false}
 };
-$('signOut').onclick=async()=>{if(bottleSaveBusy)return;await db.auth.signOut({scope:'local'});clearBottleDraft();clearPersonalTagInputs();currentUser=null;await verify()};
+$('signOut').onclick=async()=>{if(bottleSaveBusy)return;resetPhotoContext();await db.auth.signOut({scope:'local'});clearBottleDraft();clearPersonalTagInputs();currentUser=null;await verify()};
 $('createForm').onsubmit=async e=>{
  e.preventDefault();try{
   const id=await rpc('wj_create_journal',{p_name:$('newJournalName').value.trim()});
@@ -375,7 +420,7 @@ $('acceptInvite').onclick=async()=>{
 };
 $('clearInvite').onclick=()=>{eraseInviteUrl();pendingInvite=null;show('invitePanel',false)};
 $('journalPicker').onchange=async()=>{
- activeId=$('journalPicker').value;if(currentUser)localStorage.setItem('wineJournalActiveId',activeId);
+ selectJournal($('journalPicker').value);if(currentUser)localStorage.setItem('wineJournalActiveId',activeId);
  show('addPanel',false);show('inviteManager',false);show('settingsPanel',false);show('reviewPanel',false);
  await loadJournal();
 };
@@ -385,7 +430,7 @@ async function loadPublicJournals(){
  memberships=[];const publicJournals=result.data||[];
  const picker=$('journalPicker');picker.innerHTML='';
  publicJournals.forEach(j=>{const option=document.createElement('option');option.value=j.id;option.textContent=j.name;picker.append(option)});
- activeId=publicJournals[0]?.id||null;
+ selectJournal(publicJournals[0]?.id||null);
  $('accountLabel').textContent='Public read-only';
  for(const button of ['showAdd','showInvite','showSettings','journalTools'])show(button,false);
  if(activeId)await loadJournal();
@@ -403,7 +448,7 @@ function renderDiscovery(){
  const rows=discoverRows.filter(j=>j.name.toLowerCase().includes(q)&&(!currentUser||!$('followingOnly').checked||followIds.has(j.id)));
  if(!rows.length)out.textContent='No matching public journals.';
  for(const j of rows){const card=document.createElement('div');card.className='card';const name=document.createElement('strong');name.textContent=j.name;card.append(name);
- const actions=document.createElement('div');actions.className='actions';const view=document.createElement('button');view.textContent='View journal';view.onclick=async()=>{try{activeId=j.id;const picker=$('journalPicker');if(!Array.from(picker.options).some(o=>o.value===j.id)){const o=document.createElement('option');o.value=j.id;o.textContent=j.name+' (public)';picker.append(o);}picker.value=j.id;for(const id of ['addPanel','reviewPanel','settingsPanel','inviteManager'])show(id,false);await loadJournal();show('returnJournal',!!currentUser&&memberships.length>0);$('journal').scrollIntoView({behavior:'smooth'});}catch(e){alertUser(friendlyError(e))}};actions.append(view);
+ const actions=document.createElement('div');actions.className='actions';const view=document.createElement('button');view.textContent='View journal';view.onclick=async()=>{try{selectJournal(j.id);const picker=$('journalPicker');if(!Array.from(picker.options).some(o=>o.value===j.id)){const o=document.createElement('option');o.value=j.id;o.textContent=j.name+' (public)';picker.append(o);}picker.value=j.id;for(const id of ['addPanel','reviewPanel','settingsPanel','inviteManager'])show(id,false);await loadJournal();show('returnJournal',!!currentUser&&memberships.length>0);$('journal').scrollIntoView({behavior:'smooth'});}catch(e){alertUser(friendlyError(e))}};actions.append(view);
  if(currentUser){const follow=document.createElement('button');follow.className='secondary';follow.textContent=followIds.has(j.id)?'Unfollow':'Follow';follow.onclick=async()=>{follow.disabled=true;try{const r=followIds.has(j.id)?await db.from('journal_follows').delete().eq('user_id',currentUser.id).eq('journal_id',j.id):await db.from('journal_follows').insert({user_id:currentUser.id,journal_id:j.id});if(r.error)throw r.error;await loadDiscovery()}catch(e){alertUser(friendlyError(e));follow.disabled=false}};actions.append(follow);}
  card.append(actions);out.append(card);}
 }
@@ -411,26 +456,33 @@ $('discoverSearch').oninput=renderDiscovery;$('followingOnly').onchange=renderDi
 $('returnJournal').onclick=async()=>{try{await listMemberships();await loadJournal();show('returnJournal',false);showDiscover(false);$('journal').scrollIntoView({block:'start'})}catch(e){alertUser(friendlyError(e))}};
 $('journalSettings').onsubmit=async e=>{e.preventDefault();const me=memberships.find(m=>m.journal_id===activeId);if(!me||!['owner','admin'].includes(me.role))return;const visibility=$('journalVisibility').value;if(visibility==='public'&&me.journals.visibility!=='public'&&!confirm('Make this journal and its reviews publicly readable?'))return;try{const result=await db.from('journals').update({name:$('journalName').value.trim(),visibility}).eq('id',activeId).select('id').single();if(result.error)throw result.error;await listMemberships(activeId);await loadJournal();if(!$('discover').hidden)await loadDiscovery();alertUser('Journal settings saved.')}catch(err){alertUser(friendlyError(err))}};
 async function loadJournal(){
-
  if(!activeId)return;
- const mr=currentUser?await db.from('journal_members').select('user_id,role,allow_member_edits,allow_member_creation').eq('journal_id',activeId):{data:[],error:null};
- const wr=await db.from('wines').select('*').eq('journal_id',activeId).order('created_at',{ascending:false});
+ const c=photoContext(), load=++journalLoad;
+ const fresh=()=>photoContextIs(c)&&load===journalLoad;
+ const mr=c.user?await db.from('journal_members').select('user_id,role,allow_member_edits,allow_member_creation').eq('journal_id',c.journal):{data:[],error:null};
+ if(!fresh())return;
+ const wr=await db.from('wines').select('*').eq('journal_id',c.journal).order('created_at',{ascending:false});
+ if(!fresh())return;
  for(const r of [mr,wr])if(r.error)throw r.error;
- memberRows=mr.data||[];wines=wr.data||[];
- const wineIds=wines.map(w=>w.id);
- reviews=[];
+ const nextMembers=mr.data||[],nextWines=wr.data||[];
+ const wineIds=nextWines.map(w=>w.id);
+ let nextReviews=[];
  if(wineIds.length){
   const rr=await db.from('wine_reviews').select('*').in('wine_id',wineIds);
+  if(!fresh())return;
   if(rr.error)throw rr.error;
-  reviews=rr.data||[];
+  nextReviews=rr.data||[];
  }
- const ids=[...new Set([...memberRows.map(m=>m.user_id),...reviews.map(r=>r.reviewer_id)])];
- profiles=new Map();
+ const ids=[...new Set([...nextMembers.map(m=>m.user_id),...nextReviews.map(r=>r.reviewer_id)])];
+ const nextProfiles=new Map();
  if(ids.length){
   const p=await db.from('profiles').select('user_id,display_name').in('user_id',ids);
+  if(!fresh())return;
   if(p.error)throw p.error;
-  (p.data||[]).forEach(x=>profiles.set(x.user_id,x.display_name));
+  (p.data||[]).forEach(x=>nextProfiles.set(x.user_id,x.display_name));
  }
+ if(!fresh())return;
+ memberRows=nextMembers;wines=nextWines;reviews=nextReviews;profiles=nextProfiles;
  show('journal',true);
  const me=memberships.find(m=>m.journal_id===activeId);
  show('showAdd',!!currentUser&&!!me);
@@ -445,10 +497,12 @@ function renderWines(){
  const q=$('search').value.trim().toLowerCase();
  const result=wines.filter(w=>([w.name,w.producer,w.grape,w.region,w.vintage,...reviews.filter(r=>r.wine_id===w.id).flatMap(r=>[r.notes,...(r.tags||[])])].join(' ').toLowerCase().includes(q)));
  $('wineCount').textContent=result.length+' of '+wines.length+' wines';
- const out=$('wineList');out.innerHTML='';
+ const out=$('wineList');photoObserver?.disconnect();photoObserver=null;out.innerHTML='';
  if(!result.length){out.innerHTML='<p class="muted">No wines yet. Add a bottle or try another search.</p>';return}
  for(const w of result){
   const card=document.createElement('article');card.className='card';
+  if(w.photo_path)attachPhoto(card,w);
+  const body=document.createElement('div');body.className='feed-caption';card.append(body);
   const wineReviews=reviews.filter(r=>r.wine_id===w.id);
   const rated=wineReviews
    .filter(r=>r.score!=null&&r.score!==''&&Number.isFinite(Number(r.score)))
@@ -461,7 +515,7 @@ function renderWines(){
    '<div class="score-badge"><strong class="score-value">'+esc(mainScore)+'<small> / 100</small></strong><span class="score-caption">'+esc(caption)+'</span></div>':
    '<div class="score-badge score-unrated">Not rated yet</div>';
   const details=[w.producer,w.grape,w.vintage,w.region].filter(Boolean).join(' · ');
-  card.innerHTML='<div class="wine-overview"><div><h3>'+esc(w.name)+'</h3>'+(details?'<p class="small muted">'+esc(details)+'</p>':'')+'</div>'+badge+'</div>';
+  body.innerHTML='<div class="wine-overview"><div><h3>'+esc(w.name)+'</h3>'+(details?'<p class="small muted">'+esc(details)+'</p>':'')+'</div>'+badge+'</div>';
   if(shared){
    const list=document.createElement('ul');list.className='reviewer-scores';list.setAttribute('aria-label','Individual scores');
    for(const r of rated){
@@ -470,16 +524,18 @@ function renderWines(){
     const score=document.createElement('strong');score.textContent=r.score+' / 100';
     entry.append(score);list.append(entry);
    }
-   card.append(list);
+   body.append(list);
   }
-  if(w.photo_path)attachPhoto(card,w);
+  const reviewDetails=document.createElement('details');reviewDetails.className='feed-notes';
+  const summary=document.createElement('summary');summary.textContent=wineReviews.length>1?'Read reviews':'Tasting notes';reviewDetails.append(summary);
   for(const r of wineReviews){
    const notes=r.notes||'',tags=(r.tags||[]).join(', ');
    if(!notes&&!tags)continue;
    const block=document.createElement('div');block.className='review';
    block.innerHTML='<strong>'+esc(displayName(r.reviewer_id))+'</strong>'+(notes?'<p>'+esc(notes)+'</p>':'')+(tags?'<span class="small muted">'+esc(tags)+'</span>':'');
-   card.append(block);
+   reviewDetails.append(block);
   }
+  if(reviewDetails.childElementCount>1)body.append(reviewDetails);
   if(currentUser&&memberRows.some(m=>m.user_id===currentUser.id)){
    const actions=document.createElement('div');actions.className='wine-review-actions';
    for(const m of memberRows){
@@ -490,20 +546,37 @@ function renderWines(){
     btn.textContent=own?(existing?'Update my review':'Rate this wine'):(existing?'Update ':'Add ')+displayName(m.user_id)+'’s review';
     btn.onclick=()=>openReview(w,m.user_id);actions.append(btn);
    }
-   if(actions.childElementCount)card.append(actions);
+   if(actions.childElementCount)body.append(actions);
   }
   out.append(card);
  }
 }
-async function attachPhoto(card,w){
- const img=document.createElement('img');img.className='photo';img.alt='Wine bottle';img.loading='lazy';
- try{
-  if(w.photo_path.startsWith(activeId+'/')){
-   const r=await db.storage.from('wine-private-photos').createSignedUrl(w.photo_path,3600);
-   if(r.error)throw r.error;img.src=r.data.signedUrl;
-  }else img.src=db.storage.from('wine-photos').getPublicUrl(w.photo_path).data.publicUrl;
-  card.insertBefore(img,card.querySelector('.review, .wine-review-actions'));
- }catch(err){/* Leave wine and reviews visible if one photo is unavailable. */}
+function attachPhoto(card,w){
+ const c=photoContext(),frame=document.createElement('figure');
+ frame.className='feed-photo';frame.dataset.state='loading';
+ const status=document.createElement('span');status.className='feed-photo-status';status.textContent='Loading bottle photo…';status.setAttribute('role','status');
+ const img=document.createElement('img');img.alt='Bottle of '+w.name;img.loading='eager';img.decoding='async';
+ frame.append(status,img);card.append(frame);
+ const fresh=()=>card.isConnected&&photoContextIs(c);
+ const fail=()=>{if(!fresh())return;frame.dataset.state='failed';status.textContent='Bottle photo unavailable'};
+ img.onload=()=>{if(fresh()){frame.dataset.state='ready';status.textContent=''}};
+ img.onerror=fail;
+ // Request a short-lived URL only when the reserved frame is near the
+ // viewport; do not assign a URL to a lazy img that may be idle for minutes.
+ const request=()=>Promise.resolve().then(async()=>{
+  if(!fresh())return;
+  const url=w.photo_path.startsWith(c.journal+'/')?await privatePhotoURL(w.photo_path,c):
+    db.storage.from('wine-photos').getPublicUrl(w.photo_path).data?.publicUrl;
+  if(!fresh())return;
+  if(!url){fail();return}img.src=url;
+ }).catch(fail);
+ if('IntersectionObserver' in window){
+  if(!photoObserver)photoObserver=new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){photoObserver?.unobserve(entry.target);entry.target.requestPhoto()}
+  },{rootMargin:'1200px 0px'});
+  frame.requestPhoto=request;photoObserver.observe(frame);
+ }else request();
+
 }
 $('search').oninput=renderWines;
 $('showAdd').onclick=()=>{renderTagButtons('newTags');show('addPanel',true);$('addPanel').scrollIntoView({behavior:'smooth'})};
@@ -778,6 +851,6 @@ $('addForm').onsubmit=async e=>{
 const callbackFailed=oauthCallbackFailed();
 await verify();
 if(callbackFailed&&!currentUser&&GOOGLE_SIGN_IN_ENABLED)alertUser('Google sign-in wasn’t completed. Try again or use email.');
-db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){setTimeout(()=>verify(),0)}});
+db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||event==='SIGNED_IN'){resetPhotoContext();setTimeout(()=>verify(),0)}});
 </script>
 </body></html>
