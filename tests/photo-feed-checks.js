@@ -1,0 +1,46 @@
+(async()=>{
+ if(!new URLSearchParams(location.search).has('test'))return;
+ const results=[],check=(name,v)=>{results.push({name,pass:!!v});};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const poll=async f=>{for(let i=0;i<50;i++){if(f())return true;await wait(50)}return false};
+ const by=id=>document.getElementById(id);
+ const card=n=>[...document.querySelectorAll('#wineList article')].find(c=>c.querySelector('h3').textContent===n);
+ const search=q=>{by('search').value=q;by('search').dispatchEvent(new Event('input'))};
+ const switchTo=id=>{by('journalPicker').value=id;by('journalPicker').dispatchEvent(new Event('change'))};
+ const first=()=>card('Paperbark Hill Shiraz'),second=()=>card('Limestone Ridge Riesling'),partial=()=>card('Notes-only second reviewer');
+ try{
+ await poll(()=>first());
+ const photo=first().querySelector('figure'),rect=photo.getBoundingClientRect(),scoreTop=first().querySelector('.score-badge').getBoundingClientRect().top,scoreGap=scoreTop-rect.bottom;
+ check('Synchronous frame before delayed photo',photo.dataset.state==='loading'&&rect.width>0&&rect.height>0);
+ check('Score appears below reserved photo',scoreTop>=rect.bottom);
+ check('No horizontal overflow',document.documentElement.scrollWidth<=innerWidth+1);
+ check('Selected aspect ratio',Math.abs(rect.width/rect.height-(location.search.includes('tall')?.8:4/3))<.02);
+ first().scrollIntoView({block:'start'});await poll(()=>fixtureCalls['j/portrait']);second().scrollIntoView({block:'start'});await poll(()=>fixtureCalls['j/landscape']);first().scrollIntoView({block:'start'});
+ const original=first();search('Limestone');search('Paperbark');search('');first().scrollIntoView({block:'start'});
+ await poll(()=>first().querySelector('figure').dataset.state==='ready');
+ check('Search deduplicates in-flight private requests',fixtureCalls['j/portrait']===1&&fixtureCalls['j/landscape']===1);
+ check('Superseded card never receives URL',!original.isConnected&&!original.querySelector('img').getAttribute('src'));
+ check('Photo loading does not shift rating',Math.abs(first().querySelector('.score-badge').getBoundingClientRect().top-first().querySelector('figure').getBoundingClientRect().bottom-scoreGap)<1);
+ check('Portrait and landscape labels contained', [first(),second()].every(c=>getComputedStyle(c.querySelector('img')).objectFit==='contain'));
+ check('Shared score 90.5; named 92 and 89',second().querySelector('.score-badge').textContent.includes('90.5')&&second().querySelector('.score-badge').textContent.includes('Shared average')&&[...second().querySelectorAll('.reviewer-scores li')].map(x=>x.textContent).join('|')==='Alex 92 / 100|Sam 89 / 100');
+ check('Notes-only second reviewer not averaged',partial().querySelector('.score-badge').textContent.includes('92')&&partial().querySelector('.score-badge').textContent.includes('Alex’s score')&&!partial().querySelector('.reviewer-scores'));
+ check('Legacy no-photo compact and unrated',!card('Old Creek Grenache').querySelector('figure')&&card('Old Creek Grenache').querySelector('.score-badge').textContent==='Not rated yet');
+ card('Broken label photo').scrollIntoView({block:'center'});await poll(()=>card('Broken label photo').querySelector('figure').dataset.state==='failed');first().scrollIntoView({block:'start'});
+ check('Photo error retains frame and caption',card('Broken label photo').querySelector('figure').dataset.state==='failed'&&card('Broken label photo').querySelector('.score-badge').textContent==='Not rated yet');
+ second().querySelector('summary').click();check('Expanded notes accessible',second().querySelector('details').open&&second().textContent.includes('Crisp finish'));second().querySelector('summary').click();
+ let calls=fixtureCalls['j/portrait'];search('Paperbark');search('');first().scrollIntoView({block:'start'});await wait(100);
+ check('Resolved signed URL reused',fixtureCalls['j/portrait']===calls);
+ fixtureClock(300000); search('Paperbark');first().scrollIntoView({block:'start'});
+ await poll(()=>fixtureCalls['j/portrait']===calls+1);
+ const stale=first();
+ switchTo('k');search('');await poll(()=>card('Other Journal bottle'));
+ await wait(900);
+ check('Expired signed URLs refreshed',fixtureCalls['j/portrait']===calls+1);
+ check('Journal switch discards old response',!stale.isConnected&&!stale.querySelector('img').getAttribute('src')&&!first()&&!!card('Other Journal bottle'));
+ switchTo('j');search('');await poll(()=>first());first().scrollIntoView({block:'start'});
+ const signoutCard=first();by('signOut').click();await poll(()=>by('auth').hidden===false);await wait(900);
+ check('Sign-out removes private card and discards response',!first()&&!signoutCard.isConnected&&!signoutCard.querySelector('img').getAttribute('src'));
+ }catch(e){results.push({name:String(e),pass:false})}
+ const out=document.createElement('pre');out.id='qa-results';out.textContent=JSON.stringify(results);document.body.prepend(out);
+ console.log('PHOTO-FEED-QA',JSON.stringify(results));
+})();
