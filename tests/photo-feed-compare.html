@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Wine feed comparison</title>
+<style>body{margin:16px;background:#e7e0da;font:16px system-ui;color:#302329}.layout{display:flex;gap:16px;flex-wrap:wrap}iframe{border:1px solid #bbaaa3;border-radius:12px;background:#fff}h2{font-size:16px}</style>
+<h1>Photo framing comparison</h1><p>Fictional entries, no live data. 4:3 keeps ratings closer to the photo; 4:5 gives portrait labels extra space.</p><div class="layout">
+<div><h2>320px • 4:3</h2><iframe title="320 short" width="320" height="840" src="index.html?feedRatio=short"></iframe></div>
+<div><h2>390px • 4:3</h2><iframe title="390 short" width="390" height="840" src="index.html?feedRatio=short"></iframe></div>
+<div><h2>390px • 4:5</h2><iframe title="390 tall" width="390" height="840" src="index.html?feedRatio=tall"></iframe></div>
+</div>
+<script>for(const f of document.querySelectorAll('iframe'))f.addEventListener('load',()=>{let timer=setInterval(()=>{const h=f.contentDocument.querySelector('#wineList article');if(h){clearInterval(timer);h.scrollIntoView({block:'start'});}},100)})</script>
