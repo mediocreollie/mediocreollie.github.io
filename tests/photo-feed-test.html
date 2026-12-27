@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Photo feed QA</title><h1>Offline photo feed test suite</h1><pre id="results">Running…</pre><script>
+(async()=>{let output=[];for(const [w,ratio] of [[320,'short'],[390,'short'],[320,'tall'],[390,'tall']]){
+ localStorage.removeItem('wineJournalActiveId');
+ const f=document.createElement('iframe');f.width=w;f.height=844;f.src='index.html?test=1&feedRatio='+ratio;document.body.prepend(f);f.style.position='fixed';f.style.top='0';f.style.left='0';
+ const result=await new Promise(resolve=>{let i=0;const t=setInterval(()=>{const n=f.contentDocument?.getElementById('qa-results');if(n||++i>240){clearInterval(t);resolve(n?JSON.parse(n.textContent):[{name:'Timeout',pass:false}])}},100)});
+ output.push({width:w,ratio,checks:result});f.remove();document.querySelector('#results').textContent=JSON.stringify(output,null,2);
+ }
+ const all=output.flatMap(o=>o.checks);document.querySelector('h1').textContent=all.filter(x=>x.pass).length+' / '+all.length+' checks passed';
+})();
+</script>
