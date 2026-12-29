@@ -10,10 +10,10 @@ export default defineConfig({
 	site: 'https://olliewritesthings.com',
 	integrations: [mdx(), sitemap({
 		// Static HTML tools in public/ aren't part of Astro's route list.
-		customPages: ['drop-item', 'beths-hangman', 'fit', 'cocobella'].map(
+		customPages: ['drop-item', 'beths-hangman', 'fit'].map(
 			slug => `https://olliewritesthings.com/${slug}/`
 		),
-		filter: page => !/^\/(admin|template)(\/|$)/.test(new URL(page).pathname),
+		filter: page => !/^\/(admin|template|home-time|cocobella)(\/|$)/.test(new URL(page).pathname),
 	}), googleAnalytics({ measurementId: 'G-0FSE8E22XL' })],
 	fonts: [
 		{
