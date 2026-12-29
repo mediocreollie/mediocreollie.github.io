@@ -22,7 +22,7 @@ const imageStyle = `--photo-height: ${data?.heroImageHeight || '525px'}; --mobil
 ---
 <!doctype html>
 <html lang="en">
-<head><BaseHead title={heroTitle} description={heroSubtitle} /></head>
+<head><BaseHead title="Ollie Wilson | Tools, Games and Writing" description="Try Ollie Wilson’s GIF maker, play daily Hangman, find vegan food in Adelaide and read about working in product, operations and data." /></head>
 <body class="editorial">
 <Header />
 <main>
@@ -58,7 +58,7 @@ const imageStyle = `--photo-height: ${data?.heroImageHeight || '525px'}; --mobil
   </section>}
   <section class="editorial-section writing-section">
     <div class="section-line"><h2>Recent writing</h2><a class="text-link" href="/blog">Read all posts</a></div>
-    <ul class="writing-list">{posts.map(post => <li><a href={`/blog/${post.id}`}>{post.data.title}</a><time><FormattedDate date={post.data.pubDate}/></time></li>)}</ul>
+    <ul class="writing-list">{posts.map(post => <li><a href={`/blog/${post.id}/`}>{post.data.title}</a><time><FormattedDate date={post.data.pubDate}/></time></li>)}</ul>
   </section>
 </main>
 <Footer />
