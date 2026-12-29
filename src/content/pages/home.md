@@ -27,15 +27,20 @@ featureCards:
     description: I like solving the little problems people usually put up with.
 workItems:
   - title: Drop Item
-    description: Turn a transparent PNG into a spinning, floating GIF in your browser.
+    description: I wanted to see what everyday objects would look like as dropped items in Minecraft. Turn your own PNG into a floating, spinning GIF.
     tag: Browser tool
     url: /drop-item/
-    linkLabel: Make a GIF
+    linkLabel: Try the Minecraft-style item GIF generator
   - title: Beth’s Hangman
     description: A daily word game I made for family and friends.
     tag: Game
     url: /beths-hangman/
-    linkLabel: Play today's puzzle
+    linkLabel: Play daily Hangman
+  - title: Adelaide vegan restaurant finder
+    description: I made this to answer “Where can we eat?” Search by suburb, cuisine or dish and see what to order without meat, dairy or eggs.
+    tag: Local guide
+    url: /adelaide-restaurants/
+    linkLabel: Find vegan options in Adelaide
   - title: Screen text copier
     description: A Windows OCR utility that copies text from things that don’t normally let you select it.
     tag: Utility
