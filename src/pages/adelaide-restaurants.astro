@@ -1,0 +1,205 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+
+// Snapshot of linked menu, directory and review sources. Distances in km from Henley Square.
+const places = [
+  {"name":"Maru","types":["Korean","Japanese"],"address":"356 Seaview Rd, Henley Beach","cbd":false,"km":0.1,"dishes":["Pumpkin and avocado sushi","Cucumber hosomaki","Vegetable bibimbap"],"tip":"Ask for the bibimbap without egg and check the sauce.","stars":4.6,"via":"https://restaurantguru.com/Maru-Japanese-and-Korean-on-Henley-Beach-Henley-Beach","cow":"https://www.happycow.net/reviews/maru-henley-beach-503766"},
+  {"name":"The Local Canteen","types":["Café"],"address":"32 Main St, Henley Beach","cbd":false,"km":0.2,"dishes":["Eggplant sandwich with vegan mozzarella","Original açaí bowl","Tropical granola bowl"],"tip":"Look for the vegan slices in the cabinet. A HappyCow reviewer picked out the lemon coconut one.","stars":4.4,"via":"https://restaurantguru.com/The-Local-Canteen-Henley-Beach","cow":"https://www.happycow.net/reviews/the-local-canteen-henley-beach-522211"},
+  {"name":"Seamore’s","types":["Italian"],"address":"255 Esplanade, Henley Beach","cbd":false,"km":0.1,"dishes":["Vegetable pizza with vegan cheese","Vegan pasta selection"],"tip":"Request the cheese swap. A HappyCow diner liked the crust but found the vegan cheese sticky.","stars":4.6,"via":"https://calso.com.au/directory/sa/adelaide/bars-pubs/seamore-s-henley-beach-00e9816","cow":"https://www.happycow.net/reviews/seamores-henley-beach-372226"},
+  {"name":"Veggie Vie","types":["Café"],"address":"16 McHenry St, Adelaide","cbd":true,"km":10,"dishes":["Daily hotpot","Grilled vegan cheese croissant","Focaccia sandwiches","Plant-based burgers"],"tip":"The whole café is vegan. HappyCow diners also point to the changing pastry selection.","stars":4.8,"via":"https://calso.com.au/directory/sa/adelaide/vegan-restaurants/veggie-vie-city-adelaide-03d4e18","cow":"https://www.happycow.net/reviews/veggie-vie-adelaide-60059","menu":"https://www.veggieviecafe.com/"},
+  {"name":"Two-Bit Villains","types":["American"],"address":"Level 1, Adelaide Arcade, Adelaide","cbd":true,"km":10,"dishes":["Buffalo-style plant chicken burger","Vegan nachos","Oat milk thickshake"],"tip":"The kitchen is vegetarian. Request vegan cheese, dressing and shake base. A diner singled out the vegan ranch.","stars":4.4,"via":"https://restaurantguru.com/Two-Bit-Villains-Adelaide","cow":"https://www.happycow.net/reviews/two-bit-villains-adelaide-36150","menu":"https://www.twobitvillains.com.au/"},
+  {"name":"Bullet Club","types":["Japanese","Korean"],"address":"1/4 Moseley St, Glenelg","cbd":false,"km":7,"dishes":["Potato mochi","Popcorn cauliflower","Kimchi onigiri","Kimchi pancakes"],"tip":"A HappyCow diner found the vegan labels easy to spot. These small plates work well for sharing.","stars":4.9,"via":"https://calso.com.au/directory/sa/adelaide/restaurants/bullet-club-glenelg-0871dfd","cow":"https://www.happycow.net/reviews/bullet-club-glenelg-498667"},
+  {"name":"Rim Thang","types":["Thai"],"address":"39 Jetty Rd, Glenelg","cbd":false,"km":7,"dishes":["Vegetable curry","Pad Thai","Vegetable dumplings"],"tip":"Request vegan preparation for each dish, including no fish sauce or egg. HappyCow lists adaptations without a diner review.","stars":4.6,"via":"https://calso.com.au/directory/sa/adelaide/thai-restaurants/rim-thang-authentic-thai-glenelg-5882970","cow":"https://www.happycow.net/reviews/rim-thang-saucy-sweet-cafe-glenelg-445686"},
+  {"name":"Beach Burrito Co.","types":["Mexican"],"address":"56 Jetty Rd, Glenelg","cbd":false,"km":7,"dishes":["Jackfruit burrito","Chickpea tacos","Jackfruit tacos"],"tip":"Order the vegan versions to avoid dairy toppings. A HappyCow diner also liked the corn ribs.","stars":4.2,"via":"https://calso.com.au/directory/sa/adelaide/mexican-restaurants/beach-burrito-co-glenelg-glenelg-caca071","cow":"https://www.happycow.net/reviews/beach-burrito-co-glenelg-406915"},
+  {"name":"Miss Banh Mi","types":["Vietnamese"],"address":"296 Brighton Rd, North Brighton","cbd":false,"km":9.6,"dishes":["Tofu bánh mì","Tofu noodle salad","Tofu cold rolls"],"tip":"Specify vegan and skip regular mayo. Check the dressing for fish sauce.","stars":4.6,"via":"https://calso.com.au/directory/sa/adelaide/vietnamese-restaurants/miss-banh-mi-north-brighton-e8221af","cow":"https://www.happycow.net/reviews/miss-banh-mi-north-brighton-409600"},
+  {"name":"Mister Sunshine’s","types":["Café"],"address":"32 George St, Thebarton","cbd":false,"km":8,"dishes":["Glazed field mushrooms","Moroccan chickpea burger","Mushroom and black quinoa salad"],"tip":"Ask for the vegan section. HappyCow feedback highlights the service and coffee.","stars":4.6,"via":"https://restaurantguru.com/Mister-Sunshines-Adelaide","cow":"https://www.happycow.net/reviews/mister-sunshines-thebarton-154926"},
+  {"name":"Banh Mi Cafe","types":["Vietnamese"],"address":"2/184–188 Henley Beach Rd, Torrensville","cbd":false,"km":6.5,"dishes":["Lemongrass tofu bánh mì","Vegan phở","Mock beef stew with rice"],"tip":"Say vegan and no mayo when ordering the roll. Several HappyCow diners recommend the tofu filling.","stars":4.7,"via":"https://restaurantguru.com/Banh-Mi-Cafe-Adelaide","cow":"https://www.happycow.net/reviews/banh-mi-cafe-torrensville-71439"},
+  {"name":"Loveon Cafe","types":["Café"],"address":"39 Gladstone Rd, Mile End","cbd":false,"km":7.4,"dishes":["Moroccan fritters","Bengal-spiced pakora","Vegan muffins"],"tip":"Check the cabinet for the house-made muffins mentioned by HappyCow diners.","stars":4.6,"via":"https://restaurantguru.com/Loveon-Cafe-Adelaide","cow":"https://www.happycow.net/reviews/loveon-cafe-mile-end-190276"},
+  {"name":"Hola Amigos","types":["Mexican"],"address":"34 Semaphore Rd, Semaphore","cbd":false,"km":9,"dishes":["Enchiladas","Fajitas","Tacos","Burritos"],"tip":"Ask which fillings can be made vegan and leave off dairy and egg-based sauces. A family review mentions plenty of choice between mains.","stars":4.7,"via":"https://calso.com.au/directory/sa/adelaide/mexican-restaurants/hola-amigos-semaphore-semaphore-fcea5fb","cow":"https://www.happycow.net/reviews/hola-amigos-semaphore-476968"},
+  {"name":"La Popular Taqueria","types":["Mexican"],"address":"226 St Vincent St, Port Adelaide","cbd":false,"km":8.7,"dishes":["Potato flautas","Guacamole with corn chips","Tortilla soup with vegetable stock"],"tip":"Ask for the vegan preparation, especially the stock and toppings. A reviewer recommends it for groups.","stars":4.6,"via":"https://inadelaide.app/venue/la-popular-taqueria-port-adelaide-565a62","cow":"https://www.happycow.net/reviews/la-popular-taqueria-port-adelaide-493155"},
+  {"name":"Roll’N on Bower","types":["Vietnamese"],"address":"90 Bower Rd, Semaphore Park","cbd":false,"km":7.7,"dishes":["Tofu bánh mì","Vegan laksa","Vegan fried rice","Cold rolls"],"tip":"A HappyCow reviewer reports vegan mayo and sauces. Ask for them by name.","stars":4.6,"via":"https://calso.com.au/directory/sa/adelaide/vietnamese-restaurants/roll-n-on-bower-semaphore-park-387ea49","cow":"https://www.happycow.net/reviews/rolln-on-bower-semaphore-park-304295"},
+  {"name":"Joy of Flora","types":["Café"],"address":"8–16 Rosetta St, West Croydon","cbd":false,"km":7,"dishes":["Plant-based burgers","Smoothie bowls","Fresh salads","Raw and baked cakes"],"tip":"Fully plant-based café by West Croydon station. Check the counter for the day’s cakes.","stars":4.8,"via":"https://stormrage.nyc/local-seo-audit/joy-of-flora-cafe-jof-cafe/","cow":"https://www.happycow.net/reviews/joy-of-flora-adelaide-147016","menu":"https://www.jofcafe.com.au/menu"},
+  {"name":"Zenhouse","types":["Asian fusion"],"address":"462 Port Rd, West Hindmarsh","cbd":false,"km":6.5,"dishes":["Laksa noodle soup","Soy satay skewers","Stuffed tofu","Tom yum dumpling soup"],"tip":"The West Hindmarsh venue is vegan. Reviewers recommend the rich coconut laksa.","stars":4.3,"via":"https://restaurantguru.com/Zenhouse-Vegetarian-Fusion-Adelaide","cow":"https://www.happycow.net/reviews/zenhouse-west-hindmarsh-51835","menu":"https://www.zenhouse.com.au/menu?menu=menu"},
+  {"name":"Kako Pizza","types":["Italian"],"address":"224A Prospect Rd, Prospect","cbd":false,"km":10.1,"dishes":["Vegan peri-peri chicken pizza","Vegan lasagne","Plant-based pasta"],"tip":"Ask for the vegan menu. Reviews vary, but one diner particularly liked the melted cheese on the peri-peri pizza.","stars":4.3,"via":"https://restaurantguru.com/Kako-Pizza-Prospect","cow":"https://www.happycow.net/reviews/kako-pizza-prospect-70429"},
+  {"name":"Tony Tomatoes","types":["Italian"],"address":"155–157 O’Connell St, North Adelaide","cbd":false,"km":10,"dishes":["Pizza with house-made vegan mozzarella","Lentil and grain salad"],"tip":"Choose a vegan base and toppings. A HappyCow reviewer liked the wood-fired crust.","stars":4.5,"via":"https://inadelaide.app/venue/tony-tomatoes-north-adelaide-a18b35","cow":"https://www.happycow.net/reviews/tony-tomatoes-north-adelaide-177834"},
+  {"name":"Alma Tavern","types":["Pub"],"address":"66 Magill Rd, Norwood","cbd":false,"km":13,"dishes":["Potato kofta burger with vegan mayo","Vegan nachos","Vegan arancini"],"tip":"Look for the VE marking. Check which of the sharing plates are on the current menu.","stars":4.1,"via":"https://restaurantguru.com/Alma-Tavern-Adelaide","cow":"https://www.happycow.net/reviews/alma-tavern-norwood-155353","menu":"https://www.almatavern.com.au/eat-and-drink/"},
+  {"name":"400 Gradi","types":["Italian"],"address":"121 The Parade, Norwood","cbd":false,"km":12.7,"dishes":["Ortolana pizza with vegan mozzarella","Asparagus risotto"],"tip":"A diner was offered the mozzarella swap. Ask for vegan risotto without butter or Parmesan.","stars":4.3,"via":"https://restaurantguru.com/400-Gradi-Adelaide","cow":"https://www.happycow.net/reviews/400-gradi-norwood-285511"},
+  {"name":"Metta Sol","types":["Café"],"address":"98B Goodwood Rd, Goodwood","cbd":false,"km":9.5,"dishes":["Vegan pancakes","Mushroom toastie","Vegan pastries"],"tip":"Ask which pastries are vegan today. HappyCow diners mention Clara’s Cakes.","stars":4.6,"via":"https://inadelaide.app/venue/metta-sol-specialty-coffee-goodwood-e45311","cow":"https://www.happycow.net/reviews/metta-sol-specialty-coffee-goodwood-426147"},
+  {"name":"En Japanese Bar & Restaurant","types":["Japanese"],"address":"107 Goodwood Rd, Goodwood","cbd":false,"km":9.5,"dishes":["Teriyaki tofu plate","Miso-glazed eggplant","Lotus chips","Cucumber and avocado sushi"],"tip":"Specify vegan sauces and stock. A diner noted a long wait for food.","stars":4.1,"via":"https://restaurantguru.com/En-Japanese-Bar-and-Restaurant-Adelaide","cow":"https://www.happycow.net/reviews/en-goodwood-313471"},
+  {"name":"Villa 77","types":["Spanish"],"address":"77 Unley Rd, Parkside","cbd":false,"km":10.8,"dishes":["Vegan paella","Chickpea tapas","Artichokes","Mushrooms"],"tip":"Order the vegan paella by name and ask which tapas are prepared without butter.","stars":4.4,"via":"https://inadelaide.app/venue/villa-77-spanish-tapas-bar-and-restaurant-parkside-426983","cow":"https://www.happycow.net/reviews/villa-77-unley-406567"},
+  {"name":"ShoSho","types":["Japanese"],"address":"164 King William Rd, Hyde Park","cbd":false,"km":10,"dishes":["Vegetable dumplings","Noodle salad","Roast cauliflower","Sesame crisp"],"tip":"Ask for the separate vegan menu. A HappyCow diner liked the service but thought the portions small for the price.","stars":4.4,"via":"https://restaurantguru.com/Shosho-Adelaide","cow":"https://www.happycow.net/reviews/shosho-hyde-park-406357"},
+  {"name":"Star of Siam","types":["Thai"],"address":"67 Gouger St, Adelaide","cbd":true,"km":9.5,"dishes":["Salt and pepper bean curd","Green papaya salad","Pad Thai"],"tip":"VO means a vegan version is available on request. The standard pad Thai includes egg.","stars":4.6,"via":"https://restaurantguru.com/Star-of-Siam-Adelaide","cow":"https://www.happycow.net/reviews/star-of-siam-adelaide-132072","menu":"https://www.starofsiam-adelaide.com.au/assets/media/StarofSiam_Dining.pdf"},
+  {"name":"Mexican Society","types":["Mexican"],"address":"140 Gouger St, Adelaide","cbd":true,"km":9,"dishes":["Vegan tacos","Enchiladas","Fajitas"],"tip":"Request the vegan versions without crema or cheese. A HappyCow diner found the meal filling and enjoyed the flavour combinations.","stars":4.2,"via":"https://restaurantguru.com/Mexican-Society-Adelaide","cow":"https://www.happycow.net/reviews/mexican-society-adelaide-323473"},
+  {"name":"Nonna and I","types":["Italian"],"address":"54 Pulteney St, Adelaide","cbd":true,"km":10.2,"dishes":["Vegan fettuccine primavera","Portobello parmigiana","Roast eggplant","Garlic bread"],"tip":"Order from the vegan section for egg-free pasta and dairy-free toppings. The primavera earned praise on HappyCow.","stars":4.4,"via":"https://inadelaide.app/venue/nonna-and-i-italian-restaurant-adelaide-998d2d","cow":"https://www.happycow.net/reviews/nonna-and-i-adelaide-154930"},
+  {"name":"Bellavita Pizzeria","types":["Italian"],"address":"582 Port Rd, Allenby Gardens","cbd":false,"km":5.8,"dishes":["Pizza with vegan cheese and plant meats","Vegan pasta","Vegan risotto"],"tip":"Ask for the separate vegan menu. A HappyCow regular mentions the range of choices.","stars":4.6,"via":"https://restaurantguru.com/Bellavita-Welland-Queensland","cow":"https://www.happycow.net/reviews/bellavita-pizzeria-allenby-gardens-213123"},
+  {"name":"VON Thai","types":["Thai"],"address":"264 Flinders St, Adelaide","cbd":true,"km":11,"dishes":["Tofu tom yum","Drunken noodles","Green curry","Vegetable fried rice"],"tip":"Specify vegan for the broth and curry paste. Ask for no egg in the rice or noodles.","stars":4.7,"via":"https://restaurantguru.com/VON-Thai-Adelaide","cow":"https://www.happycow.net/reviews/von-thai-adelaide-446122","menu":"https://www.vonthai.com.au/menu"},
+  {"name":"Bo Rarn","types":["Thai"],"address":"46 Exchange Pl, Adelaide","cbd":true,"km":10,"dishes":["Spicy tofu","Tofu satay","Vegan-style fried rice"],"tip":"Request vegan sauces and no egg. A HappyCow diner particularly liked the tofu and mock chicken.","stars":4.5,"via":"https://restaurantguru.com/Bo-Rarn-Adelaide","cow":"https://www.happycow.net/reviews/bo-rarn-adelaide-395802"},
+  {"name":"The Donburi House","types":["Japanese"],"address":"52 Sturt St, Adelaide","cbd":true,"km":9.5,"dishes":["Tofu katsu","Warm mushroom salad","Mapo tofu","Yakisoba"],"tip":"Ask for vegan preparation, including egg-free crumbs and noodles. A diner reports the vegetarian menu can be adapted.","stars":4.3,"via":"https://restaurantguru.com/The-Donburi-House-Adelaide","cow":"https://www.happycow.net/reviews/the-donburi-house-adelaide-433790"},
+  {"name":"Hecho en Mexico","types":["Mexican"],"address":"12 Peel St, Adelaide","cbd":true,"km":9.5,"dishes":["Tofu fajitas","Jackfruit tacos","Enchiladas"],"tip":"Request the vegan menu before picking fillings and toppings.","stars":4.5,"via":"https://calso.com.au/directory/sa/adelaide/mexican-restaurants/hecho-en-mexico-adelaide-adelaide-50de6b1","cow":"https://www.happycow.net/reviews/hecho-en-mexico-adelaide-470377"},
+  {"name":"Hispanic Mechanic","types":["Latin American","Mexican"],"address":"205 Glen Osmond Rd, Frewville","cbd":false,"km":13,"dishes":["Vegan tacos","Arepas","Empanadas","Pupusas"],"tip":"Look for the separate vegan page. The tacos are a favourite in HappyCow feedback.","stars":4.3,"via":"https://restaurantguru.com/Hispanic-Mechanic-Adelaide","cow":"https://www.happycow.net/reviews/hispanic-mechanic-frewville-144155"},
+  {"name":"Staazi & Co","types":["Greek"],"address":"224 Grenfell St, Adelaide","cbd":true,"km":11,"dishes":["Plant-based lamb yiros","Loaded chips with vegan tzatziki"],"tip":"Entirely vegan. Reviewers frequently recommend the yiros for a quick East End meal.","stars":4.9,"via":"https://calso.com.au/directory/sa/adelaide/middle-eastern-restaurants/staazi-co-adelaide-c2be767","cow":"https://www.happycow.net/reviews/staazi-and-co-adelaide-171905","menu":"https://staaziandco.com.au/"},
+  {"name":"Mai Kitchen","types":["Vietnamese"],"address":"34 Wright St, Ferryden Park","cbd":false,"km":8,"dishes":["Vegan laksa","Crispy plant chicken with lemon sauce","Vegan spring rolls","Vegan fried rice"],"tip":"Ask for the separate vegan menu. HappyCow diners recommend the laksa with dumplings.","stars":4.6,"via":"https://calso.com.au/directory/sa/adelaide/vietnamese-restaurants/mai-kitchen-restaurant-ferryden-park-3bbbc14","cow":"https://www.happycow.net/reviews/mai-kitchen-adelaide-61432","menu":"https://maikitchen.com.au/menu"},
+  {"name":"East Taste Cafe","types":["Chinese"],"address":"119 Gouger St, Adelaide","cbd":true,"km":9,"dishes":["Salt and pepper eggplant","Shallot pancake","Mixed vegetables"],"tip":"Specify vegan batter, stock and sauces when ordering.","stars":4.3,"via":"https://menumap.com.au/venue/east-taste-cafe","cow":"https://www.happycow.net/reviews/east-taste-cafe-adelaide-517496"},
+  {"name":"Marrakech","types":["Moroccan"],"address":"91 O’Connell St, North Adelaide","cbd":false,"km":10,"dishes":["Artichoke and pea tagine","Harissa vegetable tagine","Moroccan vegetable dips"],"tip":"Ask for the vegan platter. A HappyCow diner praised the generous portions and hospitality.","stars":4.8,"via":"https://calso.com.au/directory/sa/adelaide/middle-eastern-restaurants/marrakech-restaurant-north-adelaide-00dfdb0","cow":"https://www.happycow.net/reviews/marrakech-restaurant-north-adelaide-212100"},
+  {"name":"African Village Centre","types":["Ethiopian"],"address":"2A Northcote St, Torrensville","cbd":false,"km":6.5,"dishes":["Vegan tasting plate with injera","Chef’s selection with rice"],"tip":"Request the vegan tasting plate. A HappyCow diner recommends trying several dishes together on injera.","stars":4.8,"via":"https://restaurantguru.com/African-Village-Cafe-Adelaide","cow":"https://www.happycow.net/reviews/african-village-centre-adelaide-307776","menu":"https://www.africanvillage-restaurant.com/"},
+  {"name":"Golden Boy","types":["Thai"],"address":"309 North Terrace, Adelaide","cbd":true,"km":11,"dishes":["Crispy eggplant salad","Yellow vegetable curry","Mango sorbet"],"tip":"Ask for the vegan versions. A diner recommends the Tuk Tuk selection for its generous portions. Confirm vegan availability before choosing it.","stars":4.6,"via":"https://restaurantguru.com/Golden-Boy-Adelaide","cow":"https://www.happycow.net/reviews/golden-boy-adelaide-290479"},
+  {"name":"The Gator Club","types":["Café"],"address":"33 Payneham Rd, College Park","cbd":false,"km":11.9,"dishes":["Scrambled tofu","French toast","Sourdough bagels","Sweet and savoury croissants"],"tip":"Fully vegan bakery and café. A HappyCow diner reported generous serves of tofu and French toast.","stars":4.7,"via":"https://menumap.com.au/venue/the-gator-club","cow":"https://www.happycow.net/reviews/the-gator-club-college-park-319633"},
+  {"name":"Le Souk","types":["Algerian"],"address":"Stall 10, Adelaide Central Market, Adelaide","cbd":true,"km":9.5,"dishes":["Vegan paella","Vegan chakchouka"],"tip":"Specify the egg-free vegan chakchouka. The paella gets a recommendation on HappyCow.","stars":4.5,"via":"https://restaurantguru.com/Le-Souk-Adelaide-2","cow":"https://www.happycow.net/reviews/le-souk-adelaide-239170"},
+  {"name":"Mrs Q","types":["Thai","Asian fusion"],"address":"1/128 Gouger St, Adelaide","cbd":true,"km":9,"dishes":["Vegetable pad kra-prao","Vegetarian pad Thai made vegan","Fried rice without egg"],"tip":"The dinner menu asks diners to tell staff when they want vegetarian dishes made vegan. Mention egg explicitly.","stars":4.4,"via":"https://inadelaide.app/venue/mrs-q-adelaide-60f4e2","menu":"https://www.mrsq.com.au/menu/"},
+  {"name":"Jay Bhavani","types":["Indian"],"address":"470 Main North Rd, Blair Athol","cbd":false,"km":12,"dishes":["Vegan dal fry","Mixed vegetable uttapam","Vegan vegetable fried rice"],"tip":"Order from the JB Vegan section to avoid ghee, yoghurt and paneer.","stars":4.7,"via":"https://calso.com.au/directory/sa/adelaide/indian-restaurants/jay-bhavani-adelaide-blair-athol-e5a0fe9","menu":"https://jaybhavani.com.au/jay-bhavani-adelaide-menu/"}
+].sort((a,b) => a.km-b.km || b.stars-a.stars);
+const cuisines = [...new Set(places.flatMap(p=>p.types))].sort();
+const title = 'Vegan-friendly Adelaide';
+---
+<!doctype html>
+<html lang="en-AU">
+<head><BaseHead title={title} description="Find vegan dishes around Adelaide, from Henley Square to the CBD. Browse by cuisine, distance or rating." /></head>
+<body>
+<Header />
+<main id="dining">
+  <div class="intro">
+    <div>
+      <span class="eyebrow">Adelaide &nbsp; / &nbsp; South Australia</span>
+      <h1>Vegan-friendly Adelaide</h1>
+      <p>Where to eat without meat, dairy or eggs. Open a restaurant for dishes and what to ask for.</p>
+    </div>
+    <svg class="coast" viewBox="0 0 220 132" fill="none" aria-hidden="true">
+      <circle cx="135" cy="67" r="46" fill="#efad70"/>
+      <path d="M21 88H205V113H21Z" fill="#f8f4ef"/>
+      <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+      <path d="M12 88H210M29 99H92M110 99H192M61 111H149M165 111H181M97 122H129M12 65H139V71H12M23 71V95M58 71V92M92 71V95M127 71V92M23 72L58 88M58 72L23 88M92 72L127 88M127 72L92 88M12 54H138M18 54V65M43 54V65M68 54V65M93 54V65M118 54V65M138 54V65"/>
+      <path d="M36 21q10 0 14 7 4-7 13-7M72 35q7 0 10 5 3-5 10-5M178 15q7 0 11 6 4-6 11-6"/>
+      </g>
+    </svg>
+  </div>
+  <div class="areas" role="group" aria-label="Dining area">
+    <button type="button" data-area="all" aria-pressed="true">All Adelaide</button>
+    <button type="button" data-area="suburbs" aria-pressed="false">Suburbs</button>
+    <button type="button" data-area="city" aria-pressed="false">CBD</button>
+  </div>
+  <div class="filters">
+    <label>Search<input type="search" placeholder="Dish, suburb or restaurant" id="find-place"/></label>
+    <label>Cuisine<select id="cuisine"><option value="">All cuisines</option>{cuisines.map(c=><option>{c}</option>)}</select></label>
+    <label>Sort by<select id="order"><option value="km">Nearest first</option><option value="stars">Top rated</option><option value="type">Cuisine</option><option value="name">Name A–Z</option></select></label>
+  </div>
+  <div class="report"><strong id="count" role="status">{places.length} restaurants</strong><span>Approx. straight-line distance from Henley Square</span></div>
+  <div id="restaurants">
+    {places.map(p=>(
+      <details data-name={p.name} data-km={p.km} data-stars={p.stars} data-area={p.cbd?'city':'suburbs'} data-types={p.types.join('|')} data-search={[p.name,...p.types,p.address,...p.dishes].join(' ')}>
+        <summary><strong>{p.name}</strong><span>{p.types.join(' · ')}</span><b>{p.km<1 ? Math.round(p.km*1000)+' m' : p.km+' km'}</b></summary>
+        <div class="inside">
+          <div class="location"><span>{p.address}</span><a href={p.via} target="_blank" rel="noopener noreferrer">★ {p.stars.toFixed(1)} Google ↗</a></div>
+          <h2>Vegan options</h2>
+          <ul>{p.dishes.map(d=><li>{d}</li>)}</ul>
+          <p>{p.tip}</p>
+          <div class="links">
+            {p.menu && <a href={p.menu} target="_blank" rel="noopener noreferrer">Restaurant ↗</a>}
+            {p.cow && <a href={p.cow} target="_blank" rel="noopener noreferrer">HappyCow ↗</a>}
+            <a href={'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.name+', '+p.address+', SA, Australia')} target="_blank" rel="noopener noreferrer">Directions ↗</a>
+          </div>
+        </div>
+      </details>
+    ))}
+  </div>
+  <div id="nothing" hidden><p>No restaurants match these filters.</p><button type="button" id="clear">Clear filters</button></div>
+  <aside><strong>About this guide</strong> · 29 December 2026
+  <p>These picks have a Google score of at least 4.1 and named vegan dishes or adaptations. Scores cover the whole restaurant and come from the linked review sites. HappyCow links include community listings, some without reviews.</p>
+  <p>Distances use map pins or estimates from street addresses. Menus and ratings change. Confirm ingredients and preparation with staff, especially for intolerances or allergies.</p></aside>
+</main>
+<Footer />
+<script is:inline>
+(()=>{
+  const root=document.getElementById('dining');
+  const list=root.querySelector('#restaurants'), rows=[...list.children];
+  const search=root.querySelector('#find-place'), cuisine=root.querySelector('#cuisine'), sort=root.querySelector('#order');
+  const areas=[...root.querySelectorAll('button[data-area]')];
+  const normal=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g,'').replace(/[-–]/g,' ');
+  let area='all';
+  function update(){
+    const words=normal(search.value).trim().split(/\s+/);
+    let count=0;
+    for(const btn of areas)btn.setAttribute('aria-pressed',String(btn.dataset.area===area));
+    const byName=(a,b)=>a.dataset.name.localeCompare(b.dataset.name);
+    const byRating=(a,b)=>b.dataset.stars-a.dataset.stars || a.dataset.km-b.dataset.km || byName(a,b);
+    const byDistance=(a,b)=>a.dataset.km-b.dataset.km || byRating(a,b);
+    const byCuisine=(a,b)=>a.dataset.types.localeCompare(b.dataset.types)||byDistance(a,b);
+    rows.sort(({stars:byRating,km:byDistance,name:byName,type:byCuisine})[sort.value]);
+    for(const row of rows){
+      const p=row.dataset;
+      row.hidden=(area!=='all'&&area!==p.area)||(cuisine.value!==''&&!p.types.split('|').includes(cuisine.value))||!words.every(w=>normal(p.search).includes(w));
+      if(!row.hidden)count++;
+      else row.open=false;
+      list.append(row);
+    }
+    root.querySelector('#count').textContent=count+(count===1?' restaurant':' restaurants');
+    root.querySelector('#nothing').hidden=count!==0;
+  }
+  areas.forEach(btn=>btn.onclick=()=>{area=btn.dataset.area;update()});
+  search.oninput=sort.onchange=cuisine.onchange=update;
+  root.querySelector('#clear').onclick=()=>{area='all';search.value=cuisine.value='';sort.value='km';update();search.focus()};
+  update();
+})();
+</script>
+</body></html>
+<style>
+#dining{--ink:#1e4238;--line:#d7d6c9;--rust:#98431f;width:min(920px,92%);max-width:none;margin:0 auto;padding:3rem 0;color:var(--ink);line-height:1.5;font-size:17px}
+#dining *{box-sizing:border-box}
+.intro,.report,.location,.areas,.links{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.coast{width:23%;flex:none}
+.eyebrow,h2,label{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;font-weight:bold;color:var(--rust)}
+h1{font:normal clamp(2.3rem,5vw,3.75rem)/1.08 Georgia,serif;letter-spacing:-.045em;color:var(--ink);margin:.65rem 0}
+p{margin:.5rem 0;max-width:62ch}
+.areas,.links{justify-content:flex-start;gap:.5rem;flex-wrap:wrap}
+.areas{margin:1.6rem 0 1.25rem}
+button,select,input{font:inherit;color:var(--ink);background:#fffcf7;border:1px solid #bdc6b9;border-radius:9px;min-height:46px;padding:0 .85rem}
+button,select,summary{cursor:pointer}
+button{border-radius:30px;padding:0 1.3rem;font-weight:600}
+button[aria-pressed=true],#clear{background:var(--ink);border-color:var(--ink);color:white}
+button:hover,summary:hover{background-color:#e6ecdf}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.9rem}
+label{color:var(--ink);min-width:0}
+select,input{width:100%;display:block;margin-top:.35rem;font-size:1rem;letter-spacing:normal;font-weight:400}
+.report{margin:1.8rem 0 .7rem;font-size:.92rem}
+.report span,aside{color:#59645e}
+#restaurants{border-top:2px solid var(--ink)}
+details{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:1.55fr 1fr 5rem 1rem;gap:1rem;align-items:center;padding:1.1rem .8rem;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary strong{font: bold 1.27rem/1.25 Georgia,serif;letter-spacing:-.02em}
+summary span{color:#5b665e}
+summary b{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+summary:after{content:'';width:8px;height:8px;transform:rotate(45deg);border:solid var(--rust);border-width:0 2px 2px 0;justify-self:center}
+details[open] summary:after{transform:rotate(225deg)}
+details[open]{background:#fffcf7;box-shadow:inset 3px 0 var(--rust)}
+.inside{padding:0 1rem 1.3rem}
+.location,.links{font-size:.95rem;flex-wrap:wrap;gap:.5rem 1.3rem}
+#dining a{color:var(--rust);text-underline-offset:4px;font-weight:bold}
+h2{margin:1.4rem 0 .4rem}
+ul{padding:0 0 0 1.25rem;margin:0 0 .85rem}
+.inside p{max-width:78ch}
+.links{margin-top:1rem}
+aside,#nothing{margin:2rem 0 0;font-size:.95rem}
+aside p{max-width:90ch}
+@media(max-width:700px){
+#dining{padding:1.6rem 0;font-size:16px}
+.intro{position:relative}
+.eyebrow{font-size:.66rem}
+h1{max-width:70%;font-size:clamp(2rem,8.7vw,2.8rem)}
+.coast{position:absolute;right:0;top:2.3rem;width:29%}
+.filters{grid-template-columns:1fr 1fr;gap:.7rem}
+label:first-child{grid-column:span 2}
+.areas{margin:1rem 0;gap:.35rem}
+button{font-size:.93rem;padding:0 .85rem}
+select,input{padding:0 .5rem}
+.report{display:block;margin:1.3rem 0 .55rem}
+.report span{display:block;font-size:.8rem}
+summary{grid-template-columns:1fr auto 1rem;gap:.2rem .6rem;padding:1rem .5rem}
+summary strong{font-size:1.13rem}
+summary span{grid-row:2;grid-column:1;font-size:.9rem}
+summary b,summary:after{grid-row:1/3}
+summary b{grid-column:2}
+summary:after{grid-column:3}
+}
+</style>
