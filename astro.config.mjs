@@ -8,7 +8,13 @@ import googleAnalytics from './src/integrations/googleAnalytics.mjs';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://olliewritesthings.com',
-	integrations: [mdx(), sitemap(), googleAnalytics({ measurementId: 'G-0FSE8E22XL' })],
+	integrations: [mdx(), sitemap({
+		// Static HTML tools in public/ aren't part of Astro's route list.
+		customPages: ['drop-item', 'beths-hangman', 'fit', 'cocobella'].map(
+			slug => `https://olliewritesthings.com/${slug}/`
+		),
+		filter: page => !/^\/(admin|template)(\/|$)/.test(new URL(page).pathname),
+	}), googleAnalytics({ measurementId: 'G-0FSE8E22XL' })],
 	fonts: [
 		{
 			provider: fontProviders.local(),
