@@ -91,19 +91,19 @@ const places = [
 ].map(p=>({...p,suburb:p.cbd?'Adelaide CBD':p.address.split(', ').pop() || 'Adelaide'})).sort((a,b) => a.km-b.km || b.stars-a.stars);
 const suburbs = [...new Set(places.filter(p=>!p.cbd).map(p=>p.suburb))].sort();
 const cuisines = [...new Set(places.flatMap(p=>p.types))].sort();
-const title = 'Vegan-friendly Adelaide';
+const title = 'Adelaide Vegan Restaurant Finder';
 ---
 <!doctype html>
 <html lang="en-AU">
-<head><BaseHead title={title} description="Find vegan dishes around Adelaide, from Henley Square to the CBD. Search by suburb, cuisine, dish or restaurant." /></head>
+<head><BaseHead title={title} description="Find restaurants with vegan options in Adelaide CBD, the suburbs and the Hills. Search by dish or cuisine and check what to order without dairy or eggs." /></head>
 <body>
 <Header />
 <main id="dining">
   <div class="intro">
     <div>
       <span class="eyebrow">Adelaide &nbsp; / &nbsp; South Australia</span>
-      <h1>Vegan-friendly Adelaide</h1>
-      <p>Where to eat without meat, dairy or eggs. Open a restaurant for dishes and what to ask for.</p>
+      <h1>Adelaide vegan restaurant finder</h1>
+      <p>Find vegan options at {places.length} restaurants and cafés across Adelaide and beyond. Open a listing for dishes and swaps that leave out meat, dairy and eggs.</p>
     </div>
     <svg class="coast" viewBox="0 0 220 132" fill="none" aria-hidden="true">
       <circle cx="135" cy="67" r="46" fill="#efad70"/>
@@ -132,7 +132,7 @@ const title = 'Vegan-friendly Adelaide';
         <summary><strong>{p.name}<small>{p.suburb}</small></strong><span>{p.types.join(' · ')}</span><b>{p.km<1 ? Math.round(p.km*1000)+' m' : p.km+' km'}</b></summary>
         <div class="inside">
           <div class="location"><span>{p.address}</span><a href={p.via} target="_blank" rel="noopener noreferrer">★ {p.stars.toFixed(1)} Google ↗</a></div>
-          <h2>Vegan options</h2>
+          <h2>Vegan options at {p.name}</h2>
           <ul>{p.dishes.map(d=><li>{d}</li>)}</ul>
           <p>{p.tip}</p>
           <div class="links">
