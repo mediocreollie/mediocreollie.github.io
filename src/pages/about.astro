@@ -10,5 +10,5 @@ const data = about?.data;
 const { Content } = about ? await render(about) : { Content: () => null };
 ---
 <!doctype html>
-<html lang="en"><head><BaseHead title={data?.title || 'About'} description={data?.heroSubtitle} /></head>
+<html lang="en"><head><BaseHead title="About Ollie Wilson | Product and Operations" description="Meet Oliver Wilson, an Adelaide-based product and operations professional. Explore my work at easyJet and Cromwell, plus the tools I build in my spare time." /></head>
 <body class="editorial"><Header /><main class="portfolio-page"><h1>{data?.title || 'About'}</h1><AboutTabs /><Content /></main><Footer /></body></html>
