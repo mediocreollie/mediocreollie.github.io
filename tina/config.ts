@@ -212,6 +212,19 @@ export default defineConfig({
             ],
           },
           {
+            type: "object",
+            list: true,
+            name: "workItems",
+            label: "Selected work",
+            fields: [
+              { type: "string", name: "title", label: "Title", required: true },
+              { type: "string", name: "description", label: "Description", ui: { component: "textarea" } },
+              { type: "string", name: "tag", label: "Type" },
+              { type: "string", name: "url", label: "Link URL" },
+              { type: "string", name: "linkLabel", label: "Link label" },
+            ],
+          },
+          {
             type: "rich-text",
             name: "body",
             label: "Body",

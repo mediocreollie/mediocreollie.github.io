@@ -1,16 +1,14 @@
 ---
-import Layout from '../layouts/BlogPost.astro';
+import BaseHead from '../components/BaseHead.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 import AboutTabs from '../components/AboutTabs.astro';
 import { getEntry, render } from 'astro:content';
-
+import '../styles/editorial.css';
 const about = await getEntry('pages', 'about');
-const pageData = about?.data || {};
-const title = pageData.title || 'About';
-const description = pageData.heroSubtitle || 'Learn more about my background in marketing, product, operations, AI and commercial strategy.';
+const data = about?.data;
 const { Content } = about ? await render(about) : { Content: () => null };
 ---
-
-<Layout title={title} description={description} heroImage={pageData.heroImage}>
-	<AboutTabs />
-	<Content />
-</Layout>
+<!doctype html>
+<html lang="en"><head><BaseHead title={data?.title || 'About'} description={data?.heroSubtitle} /></head>
+<body class="editorial"><Header /><main class="portfolio-page"><h1>{data?.title || 'About'}</h1><AboutTabs /><Content /></main><Footer /></body></html>

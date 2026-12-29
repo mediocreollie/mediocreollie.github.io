@@ -1,257 +1,83 @@
 ---
 import { getEntry } from 'astro:content';
 import { aboutProjects } from '../data/aboutProjects';
-
 const about = await getEntry('pages', 'about');
-const data = about?.data || {};
-const intro = data.intro || '';
-const tabs = Array.isArray(data.tabs) ? data.tabs : [];
-const defaultTabs = ['All', 'Marketing', 'Operations', 'Product', 'AI', 'Commercial'];
+const data = about?.data;
+const intro = data?.intro || '';
+const defaults = ['All','Marketing','Operations','Product','AI','Commercial'];
+const tabs = data?.tabs?.length ? data.tabs : defaults.map(label => ({label,heading:label}));
+const slug = (s:string) => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 ---
-
-<div class="about-tabs-container">
-	{intro && (
-		<div class="intro-block">
-			<p>{intro}</p>
-		</div>
-	)}
-
-	<div class="tabs-nav">
-		{(tabs.length > 0 ? tabs : defaultTabs.map((t) => ({ label: t }))).map((t, i) => (
-			<button class={i === 0 ? 'tab-button active' : 'tab-button'} data-tab={t.label.toLowerCase().replace(/\s+/g, '-')}>{t.label}</button>
-		))}
-	</div>
-
-	<div class="tabs-content">
-		{(tabs.length > 0 ? tabs : defaultTabs.map((t) => ({ label: t, heading: t }))).map((t, i) => {
-			const id = t.label.toLowerCase().replace(/\s+/g, '-');
-			const fallbackProjects = aboutProjects[t.label] || [];
-			const projects = t.projects && t.projects.length > 0 ? t.projects : fallbackProjects;
-			return (
-				<div class={i === 0 ? 'tab-pane active' : 'tab-pane'} id={id}>
-					{t.heading && <h3>{t.heading}</h3>}
-					{t.intro && <p>{t.intro}</p>}
-					{projects.length > 0 ? (
-						<div class="projects-grid">
-							{projects.map((project) => (
-								<article class="project-card">
-									{project.eyebrow && <div class="project-eyebrow">{project.eyebrow}</div>}
-									<h4 class="project-title">{project.title}</h4>
-									{project.shortSummary && <p class="project-summary">{project.shortSummary}</p>}
-									{project.challenge && (
-										<div class="project-section">
-											<h5>Challenge</h5>
-											<p>{project.challenge}</p>
-										</div>
-									)}
-									{project.approach && (
-										<div class="project-section">
-											<h5>Approach</h5>
-											<p>{project.approach}</p>
-										</div>
-									)}
-									{project.outcome && (
-										<div class="project-section">
-											<h5>Outcome</h5>
-											<p>{project.outcome}</p>
-										</div>
-									)}
-								</article>
-							))}
-						</div>
-					) : (
-						t.body && <div set:html={t.body} />
-					)}
-				</div>
-			);
-		})}
-	</div>
+<div class="portfolio">
+  {intro && <p class="portfolio-intro">{intro}</p>}
+  <nav aria-label="Portfolio categories" class="portfolio-tabs">
+    {tabs.map((t,i) => <a href={`#${slug(t.label)}`} data-tab={slug(t.label)} class:list={{active:i===0}}>{t.label}</a>)}
+  </nav>
+  {tabs.map(t => {
+    const id=slug(t.label);
+    const fallback=aboutProjects[t.label] || [];
+    const projects=('projects' in t && t.projects?.length) ? t.projects : fallback;
+    return <section class="portfolio-pane" id={id} aria-label={t.label}>
+      {t.heading && <h2>{t.heading}</h2>}
+      {'intro' in t && t.intro && <p>{t.intro}</p>}
+      {projects.length > 0 ? <div class="portfolio-cases">
+        {projects.map((project:any) => <article id={`${id}-${slug(project.title)}`} class="portfolio-case">
+          <div class="case-title">
+            {project.eyebrow && <p class="case-type">{project.eyebrow}</p>}
+            <h3>{project.title}</h3>
+          </div>
+          <div class="case-evidence">
+            {(project.shortSummary || project.summary) && <p>{project.shortSummary || project.summary}</p>}
+            {project.outcome && <p class="outcome"><strong>What changed</strong><br/>{project.outcome}</p>}
+            {(project.challenge || project.approach) && <details>
+              <summary>How I did it</summary>
+              {project.challenge && <p><strong>Challenge</strong><br/>{project.challenge}</p>}
+              {project.approach && <p><strong>Approach</strong><br/>{project.approach}</p>}
+            </details>}
+            {project.links?.filter((l:any)=>l.url && l.label).map((l:any)=><p><a class="text-link" href={l.url}>{l.label}</a></p>)}
+          </div>
+        </article>)}
+      </div> : ('body' in t && t.body && <div set:html={t.body}/>)}
+      {'bullets' in t && t.bullets?.length && <ul>{t.bullets.map(b=><li>{b}</li>)}</ul>}
+      {'relatedProjects' in t && t.relatedProjects?.length && <ul>{t.relatedProjects.filter(p=>p.url&&p.title).map(p=><li><a class="text-link" href={p.url}>{p.title}</a></li>)}</ul>}
+    </section>
+  })}
 </div>
-
 <style>
-	.about-tabs-container {
-		width: 100%;
-		max-width: 740px;
-		margin: auto;
-		padding: 2rem;
-		border-radius: 32px;
-		background: rgba(var(--surface-alt), 0.96);
-		border: 1px solid rgba(var(--border), 0.85);
-		box-shadow: var(--box-shadow);
-	}
-
-	.intro-block p {
-		margin: 0 0 1.5rem;
-		font-size: 1.05rem;
-		line-height: 1.8;
-		color: rgb(var(--text));
-	}
-
-	.tabs-nav {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-		gap: 0.75rem;
-		margin-bottom: 1.75rem;
-	}
-
-	.tab-button {
-		padding: 0.95rem 1rem;
-		border: 1px solid rgba(var(--border), 0.75);
-		background: rgba(var(--surface), 0.98);
-		color: rgb(var(--text));
-		cursor: pointer;
-		font-size: 0.95rem;
-		font-weight: 600;
-		border-radius: 18px;
-		transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-	}
-
-	.tab-button:hover {
-		background: rgba(var(--accent), 0.08);
-	}
-
-	.tab-button.active {
-		color: rgb(var(--accent));
-		border-color: rgba(var(--accent), 0.45);
-		background: rgba(var(--accent), 0.1);
-		font-weight: 700;
-	}
-
-	.tabs-content {
-		min-height: 240px;
-	}
-
-	.projects-grid {
-		display: grid;
-		gap: 1.5rem;
-	}
-
-	.project-card {
-		padding: 1.5rem;
-		border-radius: 28px;
-		background: rgba(var(--surface), 0.98);
-		border: 1px solid rgba(var(--border), 0.75);
-		box-shadow: var(--box-shadow);
-	}
-
-	.project-eyebrow {
-		display: inline-block;
-		margin-bottom: 0.65rem;
-		font-size: 0.75rem;
-		letter-spacing: 0.16em;
-		text-transform: uppercase;
-		font-weight: 700;
-		color: rgb(var(--accent));
-	}
-
-	.project-title {
-		margin: 0.35rem 0 0.85rem;
-		font-size: 1.2rem;
-		line-height: 1.25;
-		color: rgb(var(--text));
-	}
-
-	.project-summary {
-		margin: 0;
-		color: rgb(var(--muted));
-		line-height: 1.8;
-	}
-
-	.project-section {
-		margin-top: 1.2rem;
-	}
-
-	.project-section h5 {
-		margin: 0 0 0.55rem;
-		font-size: 0.95rem;
-		font-weight: 700;
-		color: rgb(var(--accent));
-	}
-
-	.project-section p {
-		margin: 0;
-		line-height: 1.8;
-		color: rgb(var(--muted));
-	}
-
-	.tab-pane {
-		display: none;
-		animation: fadeIn 0.3s ease;
-	}
-
-	.tab-pane.active {
-		display: block;
-	}
-
-	.tab-pane h3 {
-		margin-top: 0;
-		color: rgb(var(--accent));
-		font-size: 1.4rem;
-	}
-
-	.tab-pane p,
-	.tab-pane ul,
-	.tab-pane ol {
-		margin: 1rem 0;
-		line-height: 1.75;
-		color: rgb(var(--muted));
-	}
-
-	.tab-pane ul,
-	.tab-pane ol {
-		padding-inline-start: 1.25rem;
-	}
-
-	.tab-pane li {
-		margin-bottom: 0.55rem;
-	}
-
-	.tab-pane strong {
-		color: rgb(var(--text));
-		font-weight: 700;
-	}
-
-	@keyframes fadeIn {
-		from {
-			opacity: 0;
-		}
-		to {
-			opacity: 1;
-		}
-	}
-
-	@media (max-width: 680px) {
-		.about-tabs-container {
-			padding: 1.5rem;
-		}
-
-		.tab-button {
-			font-size: 0.92rem;
-			padding: 0.85rem 0.9rem;
-		}
-
-		.tab-pane h3 {
-			font-size: 1.25rem;
-		}
-	}
+.portfolio-intro{max-width:65ch;font-size:1.12rem;line-height:1.55;margin-bottom:28px}
+.portfolio-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:2px solid #347151;padding-bottom:16px;margin-bottom:26px}
+.portfolio-tabs a{padding:7px 13px;background:#e1ebd9;color:#163e31;font-size:.94rem;font-weight:700;line-height:1.45}
+.portfolio-tabs a.active{background:#163e31;color:#fff}
+.portfolio-pane{scroll-margin-top:135px}
+.portfolio-pane h2{font-size:clamp(1.9rem,3vw,2.7rem);margin-bottom:12px}
+.portfolio-pane>p{max-width:70ch;line-height:1.55}
+.portfolio-case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:30px;padding:25px 0;border-top:1px solid #ccd9cc;scroll-margin-top:135px}
+.case-title h3{font-size:clamp(1.35rem,2.5vw,1.9rem);margin:4px 0 0;line-height:1.13}
+.case-type{font-size:.85rem;text-transform:none;color:#44704e;font-weight:700;margin:0}
+.case-evidence p{line-height:1.55;margin:0 0 11px}
+.outcome{background:#e1ebd9;padding:13px 15px;border-left:3px solid #347151;color:#163e31}
+.case-evidence details{margin-top:10px}
+.case-evidence summary{cursor:pointer;color:#165b42;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.case-evidence details p{padding-left:9px;margin:12px 0}
+@media(max-width:670px){.portfolio-case{display:block;padding:22px 0}.case-title{margin-bottom:12px}.portfolio-tabs{gap:6px}.portfolio-tabs a{font-size:.9rem;padding:7px 10px}}
 </style>
-
 <script>
-	document.addEventListener('click', (e) => {
-		const btn = (e.target as HTMLElement).closest && (e.target as HTMLElement).closest('.tab-button');
-		if (!btn) return;
-		const tabName = btn.getAttribute('data-tab');
-		if (!tabName) return;
-		const container = btn.closest('.about-tabs-container');
-		if (!container) return;
-		const buttons = container.querySelectorAll('.tab-button');
-		const panes = container.querySelectorAll('.tab-pane');
-
-		buttons.forEach((b) => b.classList.remove('active'));
-		panes.forEach((p) => p.classList.remove('active'));
-
-		btn.classList.add('active');
-		const pane = container.querySelector('#' + tabName);
-		if (pane) pane.classList.add('active');
-	});
+  const container=document.querySelector('.portfolio');
+  if(container){
+    const panes=Array.from(container.querySelectorAll<HTMLElement>('.portfolio-pane'));
+    const links=Array.from(container.querySelectorAll<HTMLAnchorElement>('[data-tab]'));
+    function select(scroll:boolean){
+      let hash='';try{hash=decodeURIComponent(location.hash.slice(1))}catch{}
+      const target=document.getElementById(hash);
+      const pane=target?.closest<HTMLElement>('.portfolio-pane') || panes[0];
+      panes.forEach(p=>p.hidden=p!==pane);
+      links.forEach(link=>{
+        const active=link.dataset.tab===pane?.id;
+        link.classList.toggle('active',active);
+        if(active)link.setAttribute('aria-current','true');else link.removeAttribute('aria-current');
+      });
+      if(scroll && target && pane)requestAnimationFrame(()=>target.scrollIntoView({block:'start',behavior:'instant'}));
+    }
+    select(Boolean(location.hash));window.addEventListener('hashchange',()=>select(true));
+  }
 </script>

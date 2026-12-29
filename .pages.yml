@@ -157,6 +157,12 @@ content:
           - name: description
             label: Work card description
             type: text
+          - name: url
+            label: Link URL
+            type: string
+          - name: linkLabel
+            label: Link label
+            type: string
       - name: body
         label: Body
         type: rich-text
@@ -321,6 +327,12 @@ content:
           - name: description
             label: Text
             type: text
+          - name: url
+            label: Link URL
+            type: string
+          - name: linkLabel
+            label: Link label
+            type: string
       
   - name: settings
     label: Site Settings

@@ -110,6 +110,8 @@ const pages = defineCollection({
 				title: z.string(),
 				description: z.string().optional(),
 				tag: z.string().optional(),
+				url: z.string().optional(),
+				linkLabel: z.string().optional(),
 			})
 		).optional(),
 	}),

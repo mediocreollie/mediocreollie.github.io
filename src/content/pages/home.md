@@ -2,53 +2,53 @@
 title: Homepage
 slug: home
 intro: Welcome
-heroEyebrow: Hi I'm Ollie and
-heroTitle: I made a website
-heroSubtitle: "This is a place for me to practice and document new skills "
-primaryButtonText: Explore Blog
-primaryButtonUrl: /blog
-secondaryButtonText: Learn More
-secondaryButtonUrl: "#about"
+heroTitle: I’m Ollie Wilson. I build things.
+heroSubtitle: "I work across product, operations and data. Outside work, I make small tools and games, and write about what I learn."
+primaryButtonText: See what I’ve built
+primaryButtonUrl: "#work"
 heroImage: /images/me-1.jpeg
 heroImageMaxWidth: 750px
 heroImageHeight: 525px
 heroImageObjectFit: cover
 heroImageColumnWidth: 50%
-heroImageTranslateX: -100px
+heroImageTranslateX: 0px
 mobileHeroImageMaxWidth: 100%
-mobileHeroImageHeight: 420px
+mobileHeroImageHeight: 300px
 mobileHeroImageObjectFit: cover
 mobileHeroImageTranslateX: 0px
 mobileHeroTextAlign: left
 mobileHeroTitleSize: 3rem
 mobileShowHeroImage: true
-latestPostsTitle: Latest Posts
+latestPostsTitle: Recent writing
 featureCards:
-  - title: I learn by doing
-    description: Tutorials help, but I remember things by making, breaking, testing,
-      fixing and learning as I go. I'm not scared to change the direction as my
-      knowledge increases.
-  - title: Everything is a story
-    description: Everything you know comes from what you have done or what you've
-      been told. If I can tell the right story to the right person, anything can
-      be done
-  - title: Curious across disciplines
-    description: Film, writing, AI, design, cooking and business ideas all feed the
-      same brain and help make sense of how things work.
+  - title: Learn by doing
+    description: Make something, test it, and change direction when it doesn't work.
+  - title: Make it useful
+    description: I like solving the little problems people usually put up with.
 workItems:
-  - title: Exploring creativity in small ways
-    description: I’m trying to make more things, even when they’re rough. That
-      usually means filming short videos, editing clips, taking photos, writing
-      ideas down, playing with music choices, or trying to make something
-      ordinary feel a bit more interesting.
-  - title: Exploring the world properly
-    description: I like travel, trying new food, cooking, staying active and finding
-      small stories in new places. Since moving to Australia, that has meant
-      getting outside more, seeing new places, eating well, swimming, walking,
-      and saying yes to more things.
-  - title: Trying things before I know if I’m good at them
-    description: I like learning by doing, whether that’s trying a new camera,
-      messing around with editing, painting badly, going tubing on a river,
-      testing a recipe, or building something online. Most of it starts messy,
-      which is usually the point.
+  - title: Drop Item
+    description: Turn a transparent PNG into a spinning, floating GIF in your browser.
+    tag: Browser tool
+    url: /drop-item/
+    linkLabel: Make a GIF
+  - title: Beth’s Hangman
+    description: A daily word game I made for family and friends.
+    tag: Game
+    url: /beths-hangman/
+    linkLabel: Play today's puzzle
+  - title: Screen text copier
+    description: A Windows OCR utility that copies text from things that don’t normally let you select it.
+    tag: Utility
+    url: /about/#ai-making-screen-text-copyable-in-a-couple-of-clicks
+    linkLabel: Read how I made it
+  - title: Pixel furniture experiment
+    description: Exploring how to turn furniture photos into reusable pixel-art sprites.
+    tag: Experiment
+    url: /about/#proudest-achievements-building-an-ai-pixel-furniture-app
+    linkLabel: Read about the experiment
+  - title: Product and operations work
+    description: From PPE ranges at Cromwell to customer experience and operational planning at easyJet.
+    tag: Career
+    url: /about/#product
+    linkLabel: Explore my work
 ---
