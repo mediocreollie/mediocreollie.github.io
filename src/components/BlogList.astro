@@ -50,7 +50,7 @@ function getPreviewText(post: any) {
     const preview = showDescription ? getPreviewText(post) : '';
     return (
       <li class="post-card card card--writing">
-        <a class="post-card-link" href={`/blog/${post.id}`} aria-label={`Read ${post.data.title}`}>
+        <a class="post-card-link" href={`/blog/${post.id}/`} aria-label={`Read ${post.data.title}`}>
           {showImage && post.data.heroImage ? (
             <div class="post-card-image">
               <Image
