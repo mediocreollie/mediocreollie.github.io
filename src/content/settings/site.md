@@ -8,9 +8,9 @@ navLinks:
   - label: Home
     url: /
   - label: Blog
-    url: /blog
+    url: /blog/
   - label: About
-    url: /about
+    url: /about/
 socialLinks:
   - label: LinkedIn
     url: https://www.linkedin.com/in/oliver-wilson-9893ab188/
