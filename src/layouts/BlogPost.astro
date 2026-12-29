@@ -6,11 +6,20 @@ import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 
 const { title, description, pubDate, updatedDate, heroImage } = Astro.props;
+const article = {
+  '@context': 'https://schema.org', '@type': 'BlogPosting',
+  headline: title, description, datePublished: pubDate.toISOString(),
+  dateModified: (updatedDate || pubDate).toISOString(),
+  mainEntityOfPage: new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site).href,
+  author: {'@type':'Person', name:'Oliver Wilson', url:new URL('/about/', Astro.site).href},
+  image: heroImage ? new URL(heroImage.src, Astro.site).href : undefined
+};
 ---
 
 <html lang="en">
   <head>
     <BaseHead title={title} description={description} image={heroImage} type="article" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(article).replace(/</g, '\\u003c')} />
     <style>
       body {
         background: rgb(var(--surface));
